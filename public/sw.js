@@ -1,6 +1,6 @@
 // Offline support. Pages load network-first so new deploys appear right away;
 // hashed build assets are immutable, so they are served cache-first.
-const CACHE_VERSION = 'pbn-v1';
+const CACHE_VERSION = 'pbn-__BUILD_ID__';
 const APP_SHELL = ['./', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const ASSET_PATH = '/assets/';
 

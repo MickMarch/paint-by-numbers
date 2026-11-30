@@ -63,7 +63,7 @@ export function SafetyPanel({ projects, lastBackupAt, busy, message, onBackup, o
       </div>
       {message && <p className="safety-message">{message}</p>}
 
-      <InstallBanner />
+      <InstallBanner hasProjects={projects.length > 0} onBackup={onBackup} />
     </section>
   );
 }

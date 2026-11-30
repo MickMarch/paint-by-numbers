@@ -12,12 +12,12 @@ const IOS_DEVICE = /iPad|iPhone|iPod/;
 const MAC_PLATFORM = 'MacIntel';
 const HINT_SNOOZE_MS = 30 * 24 * 60 * 60 * 1000;
 
-function isStandalone(): boolean {
+export function isStandalone(): boolean {
   const iosStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
   return iosStandalone || window.matchMedia(STANDALONE_QUERY).matches;
 }
 
-function isIos(): boolean {
+export function isIos(): boolean {
   // iPadOS reports a Mac platform but has touch.
   return IOS_DEVICE.test(navigator.userAgent) || (navigator.platform === MAC_PLATFORM && navigator.maxTouchPoints > 1);
 }

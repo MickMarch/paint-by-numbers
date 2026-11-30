@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { BACKUP_ACCEPT } from '../storage/backup';
 import { loadThumbnail, type ProjectMeta } from '../storage/projects';
+import { isIos, isStandalone } from '../pwa/useInstallPrompt';
 import { InstallBanner } from './InstallBanner';
 import { SafetyPanel } from './SafetyPanel';
 
@@ -86,6 +87,9 @@ export function GalleryScreen(props: GalleryScreenProps) {
           <input type="file" accept={IMAGE_ACCEPT} onChange={handleFileInput} hidden />
         </label>
         <p className="hint">or drop one here. Your paintings save on this device automatically.</p>
+        {isIos() && isStandalone() && (
+          <p className="hint">Painted in Safari before? Back up there, then restore the file here.</p>
+        )}
         <button
           type="button"
           className="link-button restore-link"
@@ -151,6 +155,7 @@ export function GalleryScreen(props: GalleryScreenProps) {
           </article>
         ))}
       </div>
+      <p className="app-version">Version {__APP_VERSION__}</p>
     </main>
   );
 }

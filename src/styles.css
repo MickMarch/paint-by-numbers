@@ -767,3 +767,10 @@ body,
 .restore-link {
   margin-top: 12px;
 }
+
+.welcome-install {
+  width: 100%;
+  max-width: 440px;
+  margin-top: 16px;
+  text-align: left;
+}

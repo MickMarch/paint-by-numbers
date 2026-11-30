@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { BACKUP_ACCEPT } from '../storage/backup';
 import { loadThumbnail, type ProjectMeta } from '../storage/projects';
+import { InstallBanner } from './InstallBanner';
 import { SafetyPanel } from './SafetyPanel';
 
 const IMAGE_ACCEPT = 'image/*';
@@ -95,6 +96,9 @@ export function GalleryScreen(props: GalleryScreenProps) {
         </button>
         <input ref={restoreInputRef} type="file" accept={BACKUP_ACCEPT} onChange={handleRestoreInput} hidden />
         {props.backupMessage && <p className="hint">{props.backupMessage}</p>}
+        <div className="welcome-install">
+          <InstallBanner />
+        </div>
         {props.error && <p className="error-text">{props.error}</p>}
       </main>
     );

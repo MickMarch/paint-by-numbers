@@ -1,7 +1,7 @@
 import { useRef, type ChangeEvent } from 'react';
-import { useInstallPrompt } from '../pwa/useInstallPrompt';
 import { BACKUP_ACCEPT } from '../storage/backup';
 import type { ProjectMeta } from '../storage/projects';
+import { InstallBanner } from './InstallBanner';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 /** Remind once unsaved changes are older than this. */
@@ -27,7 +27,6 @@ function describeBackupAge(lastBackupAt: number | null): string {
 /** Backup, restore and install controls that protect paintings from cleared browser data. */
 export function SafetyPanel({ projects, lastBackupAt, busy, message, onBackup, onRestore }: SafetyPanelProps) {
   const restoreInputRef = useRef<HTMLInputElement>(null);
-  const install = useInstallPrompt();
 
   const newestChange = projects.reduce((latest, project) => Math.max(latest, project.updatedAt), 0);
   const hasUnbackedChanges = lastBackupAt === null || newestChange > lastBackupAt;
@@ -64,26 +63,7 @@ export function SafetyPanel({ projects, lastBackupAt, busy, message, onBackup, o
       </div>
       {message && <p className="safety-message">{message}</p>}
 
-      {install.mode && (
-        <div className="install-banner">
-          {install.mode === 'prompt' ? (
-            <>
-              <span>Install the app for quick access and safer storage.</span>
-              <button type="button" className="button primary" onClick={() => void install.install()}>
-                Install app
-              </button>
-            </>
-          ) : (
-            <span>
-              Add to your Home Screen for safer storage: tap <strong>Share</strong>, then{' '}
-              <strong>Add to Home Screen</strong>. Safari may clear data for sites you have not opened in a while.
-            </span>
-          )}
-          <button type="button" className="link-button" onClick={install.dismiss}>
-            Not now
-          </button>
-        </div>
-      )}
+      <InstallBanner />
     </section>
   );
 }

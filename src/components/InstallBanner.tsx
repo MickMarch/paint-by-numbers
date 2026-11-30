@@ -31,6 +31,9 @@ export function InstallBanner({ hasProjects = false, onBackup }: InstallBannerPr
       <span>
         Add to your Home Screen for safer storage: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
         Safari may clear data for sites you have not opened in a while.
+        <span className="migration-note">
+          Already on your Home Screen? Open it from there. Adding it again makes a second, empty copy.
+        </span>
         {hasProjects && (
           <span className="migration-note">
             Your paintings here will not appear in the Home Screen app on their own. Tap <strong>Back up</strong> first,

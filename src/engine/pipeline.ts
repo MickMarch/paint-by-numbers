@@ -47,7 +47,7 @@ export function buildPuzzle(
     rgbToLab(blurred[i], blurred[i + 1], blurred[i + 2], lab, p * LAB_CHANNELS);
   }
 
-  enhanceLab(lab, size, options.contrast, options.vibrance);
+  enhanceLab(lab, size, options);
 
   const { centers, assignments } = kmeansLab(lab, size, options.colorCount);
 

@@ -46,6 +46,8 @@ body,
 
 .button {
   display: inline-flex;
+  flex: none;
+  white-space: nowrap;
   align-items: center;
   padding: 8px 14px;
   border-radius: var(--radius);
@@ -235,4 +237,249 @@ body,
 .swatch-percent {
   font-size: 11px;
   color: var(--muted);
+}
+
+/* Screens */
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100dvh;
+  padding: 16px;
+  text-align: center;
+}
+
+.welcome h1 {
+  margin: 0;
+  font-size: 32px;
+}
+
+.welcome p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.welcome-button {
+  margin-top: 16px;
+  padding: 14px 28px;
+  font-size: 18px;
+}
+
+.hint {
+  font-size: 14px;
+}
+
+.error-text {
+  color: var(--danger);
+}
+
+.play {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.progress-label {
+  flex: 1;
+  text-align: center;
+  font-weight: 600;
+}
+
+.design {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+}
+
+.design-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  padding-top: max(12px, env(safe-area-inset-top));
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.design-header h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.design-header p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.design-stage {
+  min-height: 240px;
+}
+
+.compare-button {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font: inherit;
+  font-size: 14px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.design-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 16px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+
+.panel-section h2 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.advanced summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.difficulty {
+  display: flex;
+  width: 100%;
+}
+
+.difficulty button {
+  flex: 1;
+}
+
+.estimate {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.start-button {
+  justify-content: center;
+  padding: 14px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.start-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.look-strip {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+}
+
+.look-option {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.look-thumb {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--ring-track);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+
+.look-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.look-option.is-selected .look-thumb {
+  outline-color: var(--accent);
+}
+
+.look-label {
+  font-size: 12px;
+}
+
+.look-option.is-selected .look-label {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.look-custom-mark {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.look-loading {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (min-width: 900px) {
+  .design {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .design-header {
+    grid-column: 1 / -1;
+  }
+
+  .design-panel {
+    max-height: none;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+
+  .design-panel .controls {
+    grid-template-columns: 1fr 1fr;
+  }
 }

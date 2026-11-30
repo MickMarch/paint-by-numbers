@@ -11,6 +11,16 @@ const BORDER_IMAGE_PX = 0.12;
 const MIN_BORDER_SCREEN_PX = 0.8;
 const MAX_BORDER_SCREEN_PX = 2.5;
 
+const HINT_FLIGHT_MS = 700;
+const HINT_PULSE_MS = 2400;
+const HINT_PULSE_PERIOD_MS = 600;
+/** Hints zoom until the target area's inscribed radius is at least this many screen px. */
+const HINT_TARGET_SCREEN_RADIUS_PX = 36;
+const HINT_STROKE_SCREEN_PX = 4;
+const HINT_COLOR = '#4f46e5';
+const HINT_MIN_ALPHA = 0.35;
+const NO_REGION = -1;
+
 const CURSOR_PAINT = 'paint';
 const CURSOR_PAN = 'pan';
 const DEFAULT_BRUSH_HEX = '#4f46e5';
@@ -30,6 +40,11 @@ interface PuzzleViewProps {
   highlightColor: number | null;
   original: HTMLCanvasElement | null;
   onRegionTap(region: number): void;
+  /** Incrementing this asks the view to locate an unpainted area of highlightColor. */
+  hintRequest?: number;
+  onHintResult?(found: boolean): void;
+  /** Incrementing this zooms out to show the whole picture. */
+  fitRequest?: number;
 }
 
 export function PuzzleView(props: PuzzleViewProps) {
@@ -41,6 +56,7 @@ export function PuzzleView(props: PuzzleViewProps) {
   const propsRef = useRef(props);
   const frameRef = useRef(0);
   const hoverRef = useRef<Point | null>(null);
+  const hintRef = useRef({ region: NO_REGION, startedAt: 0 });
   propsRef.current = props;
 
   /** Brush over a region the selected color can fill, hand everywhere else. */
@@ -110,6 +126,17 @@ export function PuzzleView(props: PuzzleViewProps) {
           ctx.stroke(layers.borders);
         }
       }
+      const hint = hintRef.current;
+      const elapsed = performance.now() - hint.startedAt;
+      if (hint.region !== NO_REGION && elapsed < HINT_PULSE_MS && !filled[hint.region]) {
+        const wave = (1 + Math.sin((elapsed / HINT_PULSE_PERIOD_MS) * Math.PI * 2)) / 2;
+        ctx.globalAlpha = HINT_MIN_ALPHA + (1 - HINT_MIN_ALPHA) * wave;
+        ctx.lineWidth = HINT_STROKE_SCREEN_PX / t.scale;
+        ctx.strokeStyle = HINT_COLOR;
+        ctx.stroke(sceneRef.current!.regionPath(hint.region));
+        ctx.globalAlpha = 1;
+        scheduleDraw();
+      }
     }
     ctx.restore();
 
@@ -171,6 +198,37 @@ export function PuzzleView(props: PuzzleViewProps) {
   }, [props.puzzle]);
 
   const scene = useMemo(() => new VectorScene(props.puzzle), [props.puzzle]);
+
+  useEffect(() => {
+    if (props.fitRequest) controllerRef.current?.fit();
+  }, [props.fitRequest]);
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
+
+  useEffect(() => {
+    if (!props.hintRequest) return;
+    const controller = controllerRef.current;
+    const { puzzle, filled, highlightColor, onHintResult } = propsRef.current;
+    if (!controller || highlightColor === null) return;
+    const center = controller.viewCenter();
+    let best = NO_REGION;
+    let bestDistance = Infinity;
+    for (let r = 0; r < puzzle.regionCount; r++) {
+      if (filled[r] || puzzle.regionColor[r] !== highlightColor) continue;
+      const distance = Math.hypot(puzzle.anchorX[r] - center.x, puzzle.anchorY[r] - center.y);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = r;
+      }
+    }
+    onHintResult?.(best !== NO_REGION);
+    if (best === NO_REGION) return;
+    const neededScale = HINT_TARGET_SCREEN_RADIUS_PX / Math.max(puzzle.anchorRadius[best], 1);
+    const scale = Math.min(controller.maxScale(), Math.max(controller.transform.scale, neededScale));
+    controller.flyTo(puzzle.anchorX[best], puzzle.anchorY[best], scale, HINT_FLIGHT_MS);
+    hintRef.current = { region: best, startedAt: performance.now() };
+    scheduleDraw();
+  }, [props.hintRequest]);
 
   useEffect(() => {
     const { puzzle } = props;

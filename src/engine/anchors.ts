@@ -59,20 +59,45 @@ export interface LabelAnchors {
   radius: Float32Array;
 }
 
-/** Places each region's label at its pole of inaccessibility (deepest interior pixel). */
+/**
+ * Pixels at least this fraction of a region's maximum depth count as "deep enough".
+ * Among them the label goes nearest the region centroid, so uniform-width shapes
+ * such as long bands get a centered number instead of one at their first scanned end.
+ */
+const ANCHOR_DEPTH_RATIO = 0.85;
+
+/** Places each region's label at a deep interior point, preferring the region's middle. */
 export function findLabelAnchors(
   labels: Int32Array,
   regionCount: number,
   dist: Int32Array,
   width: number,
 ): LabelAnchors {
-  const bestPixel = new Int32Array(regionCount);
-  const bestDist = new Int32Array(regionCount);
+  const maxDist = new Int32Array(regionCount);
+  const sumX = new Float64Array(regionCount);
+  const sumY = new Float64Array(regionCount);
+  const count = new Int32Array(regionCount);
   for (let p = 0; p < labels.length; p++) {
     const l = labels[p];
-    if (dist[p] > bestDist[l]) {
-      bestDist[l] = dist[p];
+    if (dist[p] > maxDist[l]) maxDist[l] = dist[p];
+    sumX[l] += p % width;
+    sumY[l] += Math.floor(p / width);
+    count[l]++;
+  }
+
+  const bestPixel = new Int32Array(regionCount).fill(-1);
+  const bestDist = new Int32Array(regionCount);
+  const bestCenterDistSq = new Float64Array(regionCount).fill(Infinity);
+  for (let p = 0; p < labels.length; p++) {
+    const l = labels[p];
+    if (dist[p] < maxDist[l] * ANCHOR_DEPTH_RATIO) continue;
+    const dx = (p % width) - sumX[l] / count[l];
+    const dy = Math.floor(p / width) - sumY[l] / count[l];
+    const centerDistSq = dx * dx + dy * dy;
+    if (centerDistSq < bestCenterDistSq[l]) {
+      bestCenterDistSq[l] = centerDistSq;
       bestPixel[l] = p;
+      bestDist[l] = dist[p];
     }
   }
   const x = new Float32Array(regionCount);

@@ -57,6 +57,7 @@ export class ViewportController {
   private userAdjusted = false;
   private readonly pointers = new Map<number, Point>();
   private gesture: Gesture = null;
+  private flightFrame = 0;
   private readonly resizeObserver: ResizeObserver;
 
   constructor(
@@ -86,6 +87,7 @@ export class ViewportController {
     this.element.removeEventListener('keydown', this.handleKeyDown);
     this.element.removeEventListener('contextmenu', this.preventDefault);
     this.resizeObserver.disconnect();
+    this.cancelFlight();
   }
 
   get viewSize(): { width: number; height: number } {
@@ -115,6 +117,43 @@ export class ViewportController {
     this.transform.x = screenX - anchor.x * scale;
     this.transform.y = screenY - anchor.y * scale;
     this.commit();
+  }
+
+  /** Image point currently at the center of the view. */
+  viewCenter(): Point {
+    return this.screenToImage(this.viewWidth / 2, this.viewHeight / 2);
+  }
+
+  /** Largest allowed zoom, for callers choosing a fly-to scale. */
+  maxScale(): number {
+    return this.clampScale(Infinity);
+  }
+
+  /** Smoothly pans and zooms so the image point lands centered at the given scale. */
+  flyTo(imageX: number, imageY: number, scale: number, durationMs: number): void {
+    this.cancelFlight();
+    const startCenter = this.viewCenter();
+    const startScale = this.transform.scale;
+    const endScale = this.clampScale(scale);
+    const startedAt = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - startedAt) / durationMs);
+      const eased = 1 - (1 - t) ** 3;
+      const currentScale = startScale * (endScale / startScale) ** eased;
+      const centerX = startCenter.x + (imageX - startCenter.x) * eased;
+      const centerY = startCenter.y + (imageY - startCenter.y) * eased;
+      this.transform.scale = currentScale;
+      this.transform.x = this.viewWidth / 2 - centerX * currentScale;
+      this.transform.y = this.viewHeight / 2 - centerY * currentScale;
+      this.commit();
+      this.flightFrame = t < 1 ? requestAnimationFrame(step) : 0;
+    };
+    this.flightFrame = requestAnimationFrame(step);
+  }
+
+  private cancelFlight(): void {
+    if (this.flightFrame) cancelAnimationFrame(this.flightFrame);
+    this.flightFrame = 0;
   }
 
   screenToImage(screenX: number, screenY: number): Point {
@@ -180,6 +219,7 @@ export class ViewportController {
   }
 
   private readonly handlePointerDown = (event: PointerEvent): void => {
+    this.cancelFlight();
     this.element.setPointerCapture(event.pointerId);
     this.element.focus({ preventScroll: true });
     this.pointers.set(event.pointerId, this.localPoint(event));
@@ -270,6 +310,7 @@ export class ViewportController {
 
   private readonly handleWheel = (event: WheelEvent): void => {
     event.preventDefault();
+    this.cancelFlight();
     const unit =
       event.deltaMode === WHEEL_DELTA_LINE
         ? WHEEL_LINE_HEIGHT_PX

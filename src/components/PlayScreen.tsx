@@ -1,20 +1,34 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAutosave } from '../hooks/useAutosave';
 import type { LoadedProject, ProjectProgress } from '../storage/projects';
+import { FinishOverlay } from './FinishOverlay';
 import { Palette } from './Palette';
 import { PuzzleView } from './PuzzleView';
 
 const PERCENT = 100;
+const NOTICE_MS = 2200;
+const NO_HINT_NOTICE = 'Every area of this color is painted.';
 
 interface PlayScreenProps {
   project: LoadedProject;
   onExit(): void;
 }
 
+function countUnfilled(filled: Uint8Array): number {
+  let remaining = 0;
+  for (let r = 0; r < filled.length; r++) if (!filled[r]) remaining++;
+  return remaining;
+}
+
 export function PlayScreen({ project, onExit }: PlayScreenProps) {
   const { puzzle } = project.data;
   const [progress, setProgress] = useState<ProjectProgress>(project.progress);
   const [peeking, setPeeking] = useState(false);
+  const [hintRequest, setHintRequest] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [showFinish, setShowFinish] = useState(false);
+  const [fitRequest, setFitRequest] = useState(0);
+  const noticeTimerRef = useRef(0);
   const { filled, selectedColor } = progress;
 
   const filledArea = useMemo(() => {
@@ -25,23 +39,55 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
     return totals;
   }, [puzzle, filled]);
 
+  const remaining = useMemo(() => countUnfilled(filled), [filled]);
+  const isComplete = remaining === 0;
   const totalArea = puzzle.width * puzzle.height;
   const paintedArea = filledArea.reduce((sum, area) => sum + area, 0);
-  const percent = Math.floor((paintedArea / totalArea) * PERCENT);
+  const percent = isComplete ? PERCENT : Math.floor((paintedArea / totalArea) * PERCENT);
 
   useAutosave(project.meta, puzzle, progress, percent);
+  useEffect(() => () => window.clearTimeout(noticeTimerRef.current), []);
+
+  const showNotice = (message: string) => {
+    setNotice(message);
+    window.clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = window.setTimeout(() => setNotice(null), NOTICE_MS);
+  };
+
+  /** Next color after `from` that still has unpainted areas, wrapping around. */
+  const nextIncompleteColor = (nextFilled: Uint8Array, from: number): number | null => {
+    const remainingByColor = new Int32Array(puzzle.colorCount);
+    for (let r = 0; r < puzzle.regionCount; r++) if (!nextFilled[r]) remainingByColor[puzzle.regionColor[r]]++;
+    for (let step = 1; step <= puzzle.colorCount; step++) {
+      const candidate = (from + step) % puzzle.colorCount;
+      if (remainingByColor[candidate] > 0) return candidate;
+    }
+    return null;
+  };
 
   const handleRegionTap = (region: number) => {
-    if (filled[region] || puzzle.regionColor[region] !== selectedColor) return;
+    if (filled[region] || selectedColor === null || puzzle.regionColor[region] !== selectedColor) return;
     const nextFilled = filled.slice();
     nextFilled[region] = 1;
     const nextOrder = new Int32Array(progress.fillOrder.length + 1);
     nextOrder.set(progress.fillOrder);
     nextOrder[progress.fillOrder.length] = region;
-    setProgress({ ...progress, filled: nextFilled, fillOrder: nextOrder });
+
+    let nextSelected: number | null = selectedColor;
+    const colorDone = !puzzle.regionColor.some((color, r) => color === selectedColor && !nextFilled[r]);
+    if (colorDone) nextSelected = nextIncompleteColor(nextFilled, selectedColor);
+
+    setProgress({ ...progress, filled: nextFilled, fillOrder: nextOrder, selectedColor: nextSelected });
+    if (countUnfilled(nextFilled) === 0) {
+      setShowFinish(true);
+      setFitRequest((count) => count + 1);
+    }
   };
 
   const handleSelect = (color: number) => setProgress({ ...progress, selectedColor: color });
+  const handleHintResult = (found: boolean) => {
+    if (!found) showNotice(NO_HINT_NOTICE);
+  };
 
   return (
     <div className="play">
@@ -52,17 +98,29 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
         <span className="progress-label">
           {project.meta.name} | {percent}%
         </span>
-        <button
-          type="button"
-          className="button"
-          onPointerDown={() => setPeeking(true)}
-          onPointerUp={() => setPeeking(false)}
-          onPointerLeave={() => setPeeking(false)}
-          onPointerCancel={() => setPeeking(false)}
-          onContextMenu={(event) => event.preventDefault()}
-        >
-          Hold to peek
-        </button>
+        <div className="toolbar-actions">
+          {!isComplete && (
+            <button
+              type="button"
+              className="button"
+              disabled={selectedColor === null}
+              onClick={() => setHintRequest((count) => count + 1)}
+            >
+              Hint
+            </button>
+          )}
+          <button
+            type="button"
+            className="button"
+            onPointerDown={() => setPeeking(true)}
+            onPointerUp={() => setPeeking(false)}
+            onPointerLeave={() => setPeeking(false)}
+            onPointerCancel={() => setPeeking(false)}
+            onContextMenu={(event) => event.preventDefault()}
+          >
+            Hold to peek
+          </button>
+        </div>
       </header>
       <main className="stage">
         <PuzzleView
@@ -72,11 +130,25 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
           highlightColor={selectedColor}
           original={null}
           onRegionTap={handleRegionTap}
+          hintRequest={hintRequest}
+          onHintResult={handleHintResult}
+          fitRequest={fitRequest}
         />
+        {notice && <div className="busy">{notice}</div>}
+        {showFinish && (
+          <FinishOverlay
+            puzzle={puzzle}
+            name={project.meta.name}
+            onAdmire={() => setShowFinish(false)}
+            onGallery={onExit}
+          />
+        )}
       </main>
-      <footer className="palette-dock">
-        <Palette puzzle={puzzle} filledArea={filledArea} selected={selectedColor} onSelect={handleSelect} />
-      </footer>
+      {!isComplete && (
+        <footer className="palette-dock">
+          <Palette puzzle={puzzle} filledArea={filledArea} selected={selectedColor} onSelect={handleSelect} />
+        </footer>
+      )}
     </div>
   );
 }

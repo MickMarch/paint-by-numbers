@@ -17,7 +17,7 @@ export function useAutosave(meta: ProjectMeta, puzzle: Puzzle, progress: Project
   const thumbDirtyRef = useRef(false);
   const saveTimerRef = useRef(0);
   const thumbTimerRef = useRef(0);
-  const firstRenderRef = useRef(true);
+  const lastSeenProgressRef = useRef(progress);
   latestRef.current = { meta, progress, percent };
 
   const flushSave = () => {
@@ -36,13 +36,18 @@ export function useAutosave(meta: ProjectMeta, puzzle: Puzzle, progress: Project
     void canvasToBlob(canvas).then((blob) => blob && saveThumbnail(meta.id, blob));
   };
 
+  // A brand-new project has no gallery thumbnail yet.
   useEffect(() => {
-    if (firstRenderRef.current) {
-      firstRenderRef.current = false;
-      thumbDirtyRef.current = true;
-      flushThumbnail();
-      return;
-    }
+    if (progress.fillOrder.length > 0) return;
+    thumbDirtyRef.current = true;
+    flushThumbnail();
+  }, []);
+
+  useEffect(() => {
+    // Only real edits are saved. Effect re-runs on remount (React StrictMode, hot reload)
+    // must never write the initial snapshot over newer stored progress.
+    if (progress === lastSeenProgressRef.current) return;
+    lastSeenProgressRef.current = progress;
     dirtyRef.current = true;
     thumbDirtyRef.current = true;
     window.clearTimeout(saveTimerRef.current);

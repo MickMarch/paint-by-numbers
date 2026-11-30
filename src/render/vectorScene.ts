@@ -70,6 +70,10 @@ export class VectorScene {
     }
   }
 
+  regionPath(region: number): Path2D {
+    return this.regionPaths[region];
+  }
+
   /** One combined path per displayed color, so a frame needs only a few fill calls. */
   buildFillGroups(state: DisplayState): Map<string, Path2D> {
     const groups = new Map<string, Path2D>();

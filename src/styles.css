@@ -705,3 +705,65 @@ body,
     animation: none;
   }
 }
+
+/* Backup and install */
+
+.safety {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.backup-bar,
+.install-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.backup-bar.is-stale {
+  border-color: #e0b44c;
+  background: #fff8e6;
+}
+
+.backup-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 240px;
+  font-size: 14px;
+}
+
+.backup-text span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.backup-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.install-banner {
+  font-size: 14px;
+}
+
+.install-banner > span {
+  flex: 1 1 240px;
+}
+
+.safety-message {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.restore-link {
+  margin-top: 12px;
+}

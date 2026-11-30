@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#4f46e5"/>
+  <clipPath id="card"><rect x="112" y="112" width="288" height="288" rx="32"/></clipPath>
+  <g clip-path="url(#card)">
+    <rect x="112" y="112" width="288" height="288" fill="#ffffff"/>
+    <path d="M112 112 H400 V220 C340 250 280 190 210 225 C170 245 140 235 112 225 Z" fill="#ffb35c"/>
+    <path d="M112 225 C140 235 170 245 210 225 C230 300 220 350 250 400 H112 Z" fill="#2fb39a"/>
+    <path d="M112 225 C140 235 170 245 210 225 C280 190 340 250 400 220 M210 225 C230 300 220 350 250 400" fill="none" stroke="#55555c" stroke-width="6" stroke-linecap="round"/>
+    <text x="322" y="338" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="76" fill="#55555c" text-anchor="middle">3</text>
+  </g>
+</svg>

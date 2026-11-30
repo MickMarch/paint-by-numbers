@@ -1,5 +1,7 @@
-import { useEffect, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { BACKUP_ACCEPT } from '../storage/backup';
 import { loadThumbnail, type ProjectMeta } from '../storage/projects';
+import { SafetyPanel } from './SafetyPanel';
 
 const IMAGE_ACCEPT = 'image/*';
 const COMPLETE_PERCENT = 100;
@@ -13,6 +15,11 @@ interface GalleryScreenProps {
   onOpen(id: string): void;
   onRemake(id: string): void;
   onDelete(id: string): void;
+  lastBackupAt: number | null;
+  backupBusy: boolean;
+  backupMessage: string | null;
+  onBackup(): void;
+  onRestore(file: File): void;
 }
 
 function useThumbnailUrls(projects: ProjectMeta[] | null): Record<string, string> {
@@ -44,6 +51,12 @@ function useThumbnailUrls(projects: ProjectMeta[] | null): Record<string, string
 export function GalleryScreen(props: GalleryScreenProps) {
   const { projects } = props;
   const thumbnails = useThumbnailUrls(projects);
+  const restoreInputRef = useRef<HTMLInputElement>(null);
+  const handleRestoreInput = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) props.onRestore(file);
+    event.target.value = '';
+  };
 
   const handleFileInput = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -72,6 +85,16 @@ export function GalleryScreen(props: GalleryScreenProps) {
           <input type="file" accept={IMAGE_ACCEPT} onChange={handleFileInput} hidden />
         </label>
         <p className="hint">or drop one here. Your paintings save on this device automatically.</p>
+        <button
+          type="button"
+          className="link-button restore-link"
+          disabled={props.backupBusy}
+          onClick={() => restoreInputRef.current?.click()}
+        >
+          {props.backupBusy ? 'Restoring...' : 'Restore from a backup file'}
+        </button>
+        <input ref={restoreInputRef} type="file" accept={BACKUP_ACCEPT} onChange={handleRestoreInput} hidden />
+        {props.backupMessage && <p className="hint">{props.backupMessage}</p>}
         {props.error && <p className="error-text">{props.error}</p>}
       </main>
     );
@@ -82,6 +105,14 @@ export function GalleryScreen(props: GalleryScreenProps) {
       <header className="gallery-header">
         <h1>Your paintings</h1>
       </header>
+      <SafetyPanel
+        projects={projects}
+        lastBackupAt={props.lastBackupAt}
+        busy={props.backupBusy}
+        message={props.backupMessage}
+        onBackup={props.onBackup}
+        onRestore={props.onRestore}
+      />
       {props.error && <p className="error-text">{props.error}</p>}
       <div className="gallery-grid">
         <label className="gallery-card new-card">

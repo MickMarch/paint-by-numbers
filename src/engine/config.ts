@@ -1,6 +1,6 @@
 import type { EnhanceOptions } from './enhance';
 
-export const WORKING_RESOLUTIONS = [800, 1200, 1600] as const;
+export const WORKING_RESOLUTIONS = [800, 1200, 1600, 2000, 2400] as const;
 export const DEFAULT_WORKING_RESOLUTION = 1200;
 
 export const COLOR_COUNT_MIN = 10;

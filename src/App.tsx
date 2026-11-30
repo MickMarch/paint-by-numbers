@@ -12,6 +12,8 @@ import {
 } from './engine/config';
 import { loadSourceImage, type SourceImage } from './engine/image';
 import type { Puzzle } from './engine/pipeline';
+import { createBackup, downloadBlob, restoreBackup } from './storage/backup';
+import { preferences } from './storage/preferences';
 import {
   createProject,
   deleteProject,
@@ -74,6 +76,9 @@ export default function App() {
   const [settings, setSettings] = useState<TuningSettings>(DEFAULT_SETTINGS);
   const [activeProject, setActiveProject] = useState<LoadedProject | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastBackupAt, setLastBackupAt] = useState(preferences.lastBackupAt);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupMessage, setBackupMessage] = useState<string | null>(null);
 
   const source = useLoadedImage(draft?.photo ?? null, resolution, setError);
   const thumbnailSource = useLoadedImage(draft?.photo ?? null, THUMBNAIL_MAX_SIDE, setError);
@@ -130,6 +135,39 @@ export default function App() {
     }
   };
 
+  const handleBackup = async () => {
+    setBackupBusy(true);
+    setBackupMessage(null);
+    try {
+      const { blob, fileName, projectCount } = await createBackup();
+      downloadBlob(blob, fileName);
+      preferences.markBackedUp();
+      setLastBackupAt(preferences.lastBackupAt());
+      const plural = projectCount === 1 ? 'painting' : 'paintings';
+      setBackupMessage(`Saved ${projectCount} ${plural} to ${fileName}. Keep it somewhere safe, like cloud storage.`);
+    } catch (err) {
+      setBackupMessage(`Backup failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const handleRestore = async (file: File) => {
+    setBackupBusy(true);
+    setBackupMessage(null);
+    try {
+      const { added, updated, skipped } = await restoreBackup(file);
+      const parts = [`${added} added`, `${updated} updated`];
+      if (skipped > 0) parts.push(`${skipped} already up to date`);
+      setBackupMessage(`Restore complete: ${parts.join(', ')}.`);
+      await refreshProjects();
+    } catch (err) {
+      setBackupMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
   const returnToGallery = () => {
     setActiveProject(null);
     setDraft(null);
@@ -166,6 +204,11 @@ export default function App() {
       onOpen={handleOpen}
       onRemake={handleRemake}
       onDelete={handleDelete}
+      lastBackupAt={lastBackupAt}
+      backupBusy={backupBusy}
+      backupMessage={backupMessage}
+      onBackup={handleBackup}
+      onRestore={handleRestore}
     />
   );
 }

@@ -127,21 +127,3 @@ export function matchDifficulty(settings: Pick<TuningSettings, 'colorCount' | 'd
   );
   return match ? match.id : CUSTOM_DIFFICULTY_ID;
 }
-
-/** Rough average time to find and fill one area, used for the effort estimate. */
-const SECONDS_PER_REGION = 10;
-const SECONDS_PER_MINUTE = 60;
-const MINUTES_PER_HOUR = 60;
-const MINIMUM_ESTIMATE_MINUTES = 5;
-const ESTIMATE_ROUNDING_MINUTES = 5;
-
-export function formatEffortEstimate(regionCount: number): string {
-  const rawMinutes = (regionCount * SECONDS_PER_REGION) / SECONDS_PER_MINUTE;
-  const minutes = Math.max(
-    MINIMUM_ESTIMATE_MINUTES,
-    Math.round(rawMinutes / ESTIMATE_ROUNDING_MINUTES) * ESTIMATE_ROUNDING_MINUTES,
-  );
-  if (minutes < MINUTES_PER_HOUR) return `about ${minutes} min`;
-  const hours = Math.round((minutes / MINUTES_PER_HOUR) * 2) / 2;
-  return `about ${hours} hr`;
-}

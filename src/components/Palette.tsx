@@ -33,7 +33,15 @@ export function Palette({ puzzle, filledArea, selected, onSelect }: PaletteProps
             onClick={() => onSelect(color)}
           >
             <span className="swatch-ring">
-              <span className="swatch-dot">{color + 1}</span>
+              <span className="swatch-dot">
+                {progress >= 1 ? (
+                  <svg className="swatch-check" viewBox="0 0 24 24" aria-label="Complete">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                ) : (
+                  color + 1
+                )}
+              </span>
             </span>
             <span className="swatch-percent">{percent}%</span>
           </button>

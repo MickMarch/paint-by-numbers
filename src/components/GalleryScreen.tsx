@@ -1,0 +1,121 @@
+import { useEffect, useState, type ChangeEvent, type DragEvent } from 'react';
+import { loadThumbnail, type ProjectMeta } from '../storage/projects';
+
+const IMAGE_ACCEPT = 'image/*';
+const COMPLETE_PERCENT = 100;
+const DELETE_CONFIRM = (name: string) => `Delete "${name}"? This cannot be undone.`;
+
+interface GalleryScreenProps {
+  projects: ProjectMeta[] | null;
+  error: string | null;
+  loadingPhoto: boolean;
+  onChoosePhoto(file: File): void;
+  onOpen(id: string): void;
+  onRemake(id: string): void;
+  onDelete(id: string): void;
+}
+
+function useThumbnailUrls(projects: ProjectMeta[] | null): Record<string, string> {
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!projects) return;
+    let cancelled = false;
+    const created: string[] = [];
+    void Promise.all(
+      projects.map(async (project) => {
+        const blob = await loadThumbnail(project.id);
+        if (!blob || cancelled) return null;
+        const url = URL.createObjectURL(blob);
+        created.push(url);
+        return [project.id, url] as const;
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      setUrls(Object.fromEntries(entries.filter((entry) => entry !== null)));
+    });
+    return () => {
+      cancelled = true;
+      created.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [projects]);
+  return urls;
+}
+
+export function GalleryScreen(props: GalleryScreenProps) {
+  const { projects } = props;
+  const thumbnails = useThumbnailUrls(projects);
+
+  const handleFileInput = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) props.onChoosePhoto(file);
+    event.target.value = '';
+  };
+  const handleDrop = (event: DragEvent<HTMLElement>) => {
+    event.preventDefault();
+    const file = event.dataTransfer.files[0];
+    if (file) props.onChoosePhoto(file);
+  };
+  const handleDelete = (project: ProjectMeta) => {
+    if (window.confirm(DELETE_CONFIRM(project.name))) props.onDelete(project.id);
+  };
+
+  const chooseLabel = props.loadingPhoto ? 'Loading photo...' : 'Choose a photo';
+  const hasProjects = projects !== null && projects.length > 0;
+
+  if (!hasProjects) {
+    return (
+      <main className="welcome" onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
+        <h1>Paint by Numbers</h1>
+        <p>Turn any photo into a paint by numbers you can color in.</p>
+        <label className="button primary welcome-button">
+          {chooseLabel}
+          <input type="file" accept={IMAGE_ACCEPT} onChange={handleFileInput} hidden />
+        </label>
+        <p className="hint">or drop one here. Your paintings save on this device automatically.</p>
+        {props.error && <p className="error-text">{props.error}</p>}
+      </main>
+    );
+  }
+
+  return (
+    <main className="gallery" onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
+      <header className="gallery-header">
+        <h1>Your paintings</h1>
+      </header>
+      {props.error && <p className="error-text">{props.error}</p>}
+      <div className="gallery-grid">
+        <label className="gallery-card new-card">
+          <span className="new-card-plus" aria-hidden="true">
+            +
+          </span>
+          <span>{props.loadingPhoto ? 'Loading photo...' : 'New painting'}</span>
+          <input type="file" accept={IMAGE_ACCEPT} onChange={handleFileInput} hidden />
+        </label>
+        {projects.map((project) => (
+          <article key={project.id} className="gallery-card">
+            <button type="button" className="card-open" onClick={() => props.onOpen(project.id)}>
+              <span className="card-thumb">
+                {thumbnails[project.id] && <img src={thumbnails[project.id]} alt="" />}
+              </span>
+              <span className="card-title">{project.name}</span>
+              <span className="card-progress">
+                <span className="card-bar" style={{ width: `${project.percent}%` }} />
+              </span>
+              <span className="card-status">
+                {project.percent >= COMPLETE_PERCENT ? 'Finished' : `${project.percent}% painted`}
+              </span>
+            </button>
+            <div className="card-actions">
+              <button type="button" className="link-button" onClick={() => props.onRemake(project.id)}>
+                Remake
+              </button>
+              <button type="button" className="link-button danger" onClick={() => handleDelete(project)}>
+                Delete
+              </button>
+            </div>
+          </article>
+        ))}
+      </div>
+    </main>
+  );
+}

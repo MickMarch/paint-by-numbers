@@ -1,0 +1,129 @@
+import type { TuningSettings } from '../engine/config';
+import type { Puzzle } from '../engine/pipeline';
+import { STORES, dbDeleteEverywhere, dbGet, dbGetAll, dbPut, dbPutMany } from './db';
+
+export interface ProjectMeta {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  /** Painted share of the image, 0..100. */
+  percent: number;
+  width: number;
+  height: number;
+}
+
+export interface ProjectData {
+  id: string;
+  puzzle: Puzzle;
+  settings: TuningSettings;
+  resolution: number;
+  /** Original photo, kept so the project can be remade with different settings. */
+  photo: Blob;
+}
+
+export interface ProjectProgress {
+  id: string;
+  filled: Uint8Array;
+  /** Regions in the order they were painted, for replay. */
+  fillOrder: Int32Array;
+  selectedColor: number | null;
+}
+
+interface ThumbRecord {
+  id: string;
+  blob: Blob;
+}
+
+export interface LoadedProject {
+  meta: ProjectMeta;
+  data: ProjectData;
+  progress: ProjectProgress;
+}
+
+const FILE_EXTENSION = /\.[^.]+$/;
+const DEFAULT_PROJECT_NAME = 'Untitled painting';
+
+export function projectNameFromFile(file: Blob): string {
+  const name = file instanceof File ? file.name.replace(FILE_EXTENSION, '').trim() : '';
+  return name || DEFAULT_PROJECT_NAME;
+}
+
+/** Asks the browser not to evict saved paintings under storage pressure. */
+async function requestPersistentStorage(): Promise<void> {
+  try {
+    if (navigator.storage?.persist && !(await navigator.storage.persisted())) await navigator.storage.persist();
+  } catch {
+    // Best effort: storage still works without the persistence grant.
+  }
+}
+
+export async function createProject(
+  name: string,
+  photo: Blob,
+  puzzle: Puzzle,
+  settings: TuningSettings,
+  resolution: number,
+): Promise<LoadedProject> {
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  const meta: ProjectMeta = {
+    id,
+    name,
+    createdAt: now,
+    updatedAt: now,
+    percent: 0,
+    width: puzzle.width,
+    height: puzzle.height,
+  };
+  const data: ProjectData = { id, puzzle, settings, resolution, photo };
+  const progress: ProjectProgress = {
+    id,
+    filled: new Uint8Array(puzzle.regionCount),
+    fillOrder: new Int32Array(0),
+    selectedColor: 0,
+  };
+  await dbPutMany([
+    { store: STORES.meta, value: meta },
+    { store: STORES.data, value: data },
+    { store: STORES.progress, value: progress },
+  ]);
+  void requestPersistentStorage();
+  return { meta, data, progress };
+}
+
+export async function listProjects(): Promise<ProjectMeta[]> {
+  const all = await dbGetAll<ProjectMeta>(STORES.meta);
+  return all.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+export async function loadProject(id: string): Promise<LoadedProject | null> {
+  const [meta, data, progress] = await Promise.all([
+    dbGet<ProjectMeta>(STORES.meta, id),
+    dbGet<ProjectData>(STORES.data, id),
+    dbGet<ProjectProgress>(STORES.progress, id),
+  ]);
+  if (!meta || !data || !progress) return null;
+  return { meta, data, progress };
+}
+
+export async function saveProgress(meta: ProjectMeta, progress: ProjectProgress): Promise<void> {
+  await dbPutMany([
+    { store: STORES.meta, value: meta },
+    { store: STORES.progress, value: progress },
+  ]);
+}
+
+export async function saveThumbnail(id: string, blob: Blob): Promise<void> {
+  const record: ThumbRecord = { id, blob };
+  await dbPut(STORES.thumbs, record);
+}
+
+export async function loadThumbnail(id: string): Promise<Blob | null> {
+  const record = await dbGet<ThumbRecord>(STORES.thumbs, id);
+  return record?.blob ?? null;
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  await dbDeleteEverywhere(id);
+}

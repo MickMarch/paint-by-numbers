@@ -11,7 +11,6 @@ import {
   LOOK_PRESETS,
   SHIFT_STEPS,
   WORKING_RESOLUTIONS,
-  formatEffortEstimate,
   matchDifficulty,
   matchLookPreset,
   type TuningSettings,
@@ -84,7 +83,7 @@ export function DesignScreen(props: DesignScreenProps) {
           <p>This is how it will look when you finish. Pick a look and difficulty, then start painting.</p>
         </div>
         <button type="button" className="button" onClick={props.onNewPhoto}>
-          New photo
+          Cancel
         </button>
       </header>
 
@@ -143,7 +142,7 @@ export function DesignScreen(props: DesignScreenProps) {
           {puzzle && (
             <p className="estimate">
               {difficultyId === CUSTOM_DIFFICULTY_ID && 'Custom | '}
-              {puzzle.colorCount} colors | {puzzle.regionCount} areas | {formatEffortEstimate(puzzle.regionCount)}
+              {puzzle.colorCount} colors | {puzzle.regionCount} areas
             </p>
           )}
         </div>

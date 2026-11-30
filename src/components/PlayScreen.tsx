@@ -1,20 +1,21 @@
 import { useMemo, useState } from 'react';
-import type { Puzzle } from '../engine/pipeline';
+import { useAutosave } from '../hooks/useAutosave';
+import type { LoadedProject, ProjectProgress } from '../storage/projects';
 import { Palette } from './Palette';
 import { PuzzleView } from './PuzzleView';
 
 const PERCENT = 100;
-const LEAVE_WARNING = 'Leave this painting? Progress is not saved yet.';
 
 interface PlayScreenProps {
-  puzzle: Puzzle;
+  project: LoadedProject;
   onExit(): void;
 }
 
-export function PlayScreen({ puzzle, onExit }: PlayScreenProps) {
-  const [filled, setFilled] = useState(() => new Uint8Array(puzzle.regionCount));
-  const [selectedColor, setSelectedColor] = useState<number | null>(0);
+export function PlayScreen({ project, onExit }: PlayScreenProps) {
+  const { puzzle } = project.data;
+  const [progress, setProgress] = useState<ProjectProgress>(project.progress);
   const [peeking, setPeeking] = useState(false);
+  const { filled, selectedColor } = progress;
 
   const filledArea = useMemo(() => {
     const totals = new Int32Array(puzzle.colorCount);
@@ -25,26 +26,32 @@ export function PlayScreen({ puzzle, onExit }: PlayScreenProps) {
   }, [puzzle, filled]);
 
   const totalArea = puzzle.width * puzzle.height;
-  const overall = Math.floor((filledArea.reduce((sum, area) => sum + area, 0) / totalArea) * PERCENT);
+  const paintedArea = filledArea.reduce((sum, area) => sum + area, 0);
+  const percent = Math.floor((paintedArea / totalArea) * PERCENT);
+
+  useAutosave(project.meta, puzzle, progress, percent);
 
   const handleRegionTap = (region: number) => {
     if (filled[region] || puzzle.regionColor[region] !== selectedColor) return;
-    const next = filled.slice();
-    next[region] = 1;
-    setFilled(next);
+    const nextFilled = filled.slice();
+    nextFilled[region] = 1;
+    const nextOrder = new Int32Array(progress.fillOrder.length + 1);
+    nextOrder.set(progress.fillOrder);
+    nextOrder[progress.fillOrder.length] = region;
+    setProgress({ ...progress, filled: nextFilled, fillOrder: nextOrder });
   };
 
-  const handleExit = () => {
-    if (overall === 0 || window.confirm(LEAVE_WARNING)) onExit();
-  };
+  const handleSelect = (color: number) => setProgress({ ...progress, selectedColor: color });
 
   return (
     <div className="play">
       <header className="toolbar">
-        <button type="button" className="button" onClick={handleExit}>
-          Back
+        <button type="button" className="button" onClick={onExit}>
+          Gallery
         </button>
-        <span className="progress-label">{overall}% painted</span>
+        <span className="progress-label">
+          {project.meta.name} | {percent}%
+        </span>
         <button
           type="button"
           className="button"
@@ -68,7 +75,7 @@ export function PlayScreen({ puzzle, onExit }: PlayScreenProps) {
         />
       </main>
       <footer className="palette-dock">
-        <Palette puzzle={puzzle} filledArea={filledArea} selected={selectedColor} onSelect={setSelectedColor} />
+        <Palette puzzle={puzzle} filledArea={filledArea} selected={selectedColor} onSelect={handleSelect} />
       </footer>
     </div>
   );

@@ -1,0 +1,104 @@
+import type { Puzzle } from '../engine/pipeline';
+import { RING_END, type VectorData } from '../engine/vectorize';
+import { regionDisplayRgb, type DisplayState } from './raster';
+
+const POINT_STRIDE = 2;
+const REVERSED_BIT = 1;
+const OUTSIDE = -1;
+const HALF = 0.5;
+
+/**
+ * Appends a chain as midpoint quadratic curves. The construction is symmetric, so a
+ * chain traced forward or backward yields the identical curve on both sides.
+ */
+function appendChain(path: Path2D, data: VectorData, chain: number, reversed: boolean, startNew: boolean): void {
+  const start = data.chainOffsets[chain];
+  const count = data.chainOffsets[chain + 1] - start;
+  const pts = data.chainPoints;
+  const px = (i: number) => pts[(start + (reversed ? count - 1 - i : i)) * POINT_STRIDE];
+  const py = (i: number) => pts[(start + (reversed ? count - 1 - i : i)) * POINT_STRIDE + 1];
+
+  if (data.chainClosed[chain]) {
+    const last = count - 1;
+    path.moveTo((px(last) + px(0)) * HALF, (py(last) + py(0)) * HALF);
+    for (let i = 0; i < count; i++) {
+      const next = (i + 1) % count;
+      path.quadraticCurveTo(px(i), py(i), (px(i) + px(next)) * HALF, (py(i) + py(next)) * HALF);
+    }
+    path.closePath();
+    return;
+  }
+
+  if (startNew) path.moveTo(px(0), py(0));
+  else path.lineTo(px(0), py(0));
+  if (count < 3) {
+    path.lineTo(px(count - 1), py(count - 1));
+    return;
+  }
+  path.lineTo((px(0) + px(1)) * HALF, (py(0) + py(1)) * HALF);
+  for (let i = 1; i < count - 1; i++) {
+    path.quadraticCurveTo(px(i), py(i), (px(i) + px(i + 1)) * HALF, (py(i) + py(i + 1)) * HALF);
+  }
+  path.lineTo(px(count - 1), py(count - 1));
+}
+
+function rgbKey(rgb: number[]): string {
+  return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+}
+
+/** Resolution-independent geometry for one puzzle. Coordinates are image pixels. */
+export class VectorScene {
+  private readonly regionPaths: Path2D[];
+
+  constructor(private readonly puzzle: Puzzle) {
+    const data = puzzle.vector;
+    this.regionPaths = new Array(puzzle.regionCount);
+    for (let region = 0; region < puzzle.regionCount; region++) {
+      const path = new Path2D();
+      let ringStart = true;
+      for (let i = data.regionRingOffsets[region]; i < data.regionRingOffsets[region + 1]; i++) {
+        const entry = data.ringEntries[i];
+        if (entry === RING_END) {
+          path.closePath();
+          ringStart = true;
+          continue;
+        }
+        appendChain(path, data, entry >> 1, (entry & REVERSED_BIT) === REVERSED_BIT, ringStart);
+        ringStart = false;
+      }
+      this.regionPaths[region] = path;
+    }
+  }
+
+  /** One combined path per displayed color, so a frame needs only a few fill calls. */
+  buildFillGroups(state: DisplayState): Map<string, Path2D> {
+    const groups = new Map<string, Path2D>();
+    const rgb = [0, 0, 0];
+    for (let region = 0; region < this.puzzle.regionCount; region++) {
+      regionDisplayRgb(this.puzzle, state, region, rgb);
+      const key = rgbKey(rgb);
+      let group = groups.get(key);
+      if (!group) {
+        group = new Path2D();
+        groups.set(key, group);
+      }
+      group.addPath(this.regionPaths[region]);
+    }
+    return groups;
+  }
+
+  /** Borders between two regions where at least one side is still unfilled. */
+  buildBorderPath(state: DisplayState): Path2D | null {
+    if (state.mode !== 'puzzle') return null;
+    const data = this.puzzle.vector;
+    const path = new Path2D();
+    for (let chain = 0; chain < data.chainCount; chain++) {
+      const left = data.chainLeft[chain];
+      const right = data.chainRight[chain];
+      if (left === OUTSIDE || right === OUTSIDE) continue;
+      if (state.filled[left] && state.filled[right]) continue;
+      appendChain(path, data, chain, false, true);
+    }
+    return path;
+  }
+}

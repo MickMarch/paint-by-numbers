@@ -5,6 +5,7 @@ import { LAB_CHANNELS, rgbToLab } from './color';
 import type { PuzzleOptions } from './config';
 import { enhanceLab } from './enhance';
 import { kmeansLab } from './quantize';
+import type { GridMaterial } from './materials';
 import { orderPalette } from './palette';
 import { labelComponents, mergeRegions } from './segment';
 import { vectorTransferables, vectorize, type VectorData } from './vectorize';
@@ -37,9 +38,11 @@ export interface PaintPuzzle extends PuzzleBase {
   vector: VectorData;
 }
 
-/** One region per grid cell; width and height count beads, one pixel per bead. */
+/** One region per grid cell; width and height count cells, one pixel per cell. */
 export interface BeadPuzzle extends PuzzleBase {
   kind: 'beads';
+  /** Missing on grids made before materials existed, which were pearls. */
+  material?: GridMaterial;
 }
 
 export type Puzzle = PaintPuzzle | BeadPuzzle;

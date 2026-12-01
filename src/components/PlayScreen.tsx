@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { materialInfo } from '../engine/materials';
 import type { Puzzle } from '../engine/pipeline';
 import { useAutosave } from '../hooks/useAutosave';
 import { usePieceDrag } from '../hooks/usePieceDrag';
@@ -14,7 +15,6 @@ import { Palette } from './Palette';
 const PERCENT = 100;
 const NOTICE_MS = 2200;
 const NO_HINT_NOTICE = 'Every area of this color is painted.';
-const NO_BEAD_HINT_NOTICE = 'Every bead of this color is placed.';
 const COLOR_DONE_CONFETTI = 36;
 
 interface ColorBurst {
@@ -47,6 +47,7 @@ function nextIncompleteColor(puzzle: Puzzle, filled: Uint8Array, from: number): 
 export function PlayScreen({ project, onExit }: PlayScreenProps) {
   const { puzzle } = project.data;
   const isBeads = puzzle.kind === 'beads';
+  const material = materialInfo(puzzle.kind === 'beads' ? puzzle.material : undefined);
   // Reopening a project starts on the first color that still has work left.
   const [initialProgress] = useState<ProjectProgress>(() => ({
     ...project.progress,
@@ -131,7 +132,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
 
   const handleSelect = (color: number) => setProgress({ ...progressRef.current, selectedColor: color });
   const handleHintResult = (found: boolean) => {
-    if (!found) showNotice(isBeads ? NO_BEAD_HINT_NOTICE : NO_HINT_NOTICE);
+    if (!found) showNotice(isBeads ? `Every one of these ${material.unit} is placed.` : NO_HINT_NOTICE);
   };
   const toggleFastPlacement = () => {
     preferences.setFastPlacement(!fastPlacement);
@@ -175,7 +176,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
               type="button"
               className="button fast-toggle"
               aria-pressed={fastPlacement}
-              title="Drag across the board to place many beads at once"
+              title={`Drag across the board to place many ${material.unit} at once`}
               onClick={toggleFastPlacement}
             >
               Fast
@@ -202,7 +203,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
             key={burst.id}
             colors={[burst.color]}
             count={COLOR_DONE_CONFETTI}
-            variant={isBeads ? 'pearls' : 'paper'}
+            variant={isBeads ? material.id : 'paper'}
           />
         )}
         {notice && <div className="busy">{notice}</div>}
@@ -228,7 +229,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
       )}
       {carried && (
         <span
-          className="drag-piece pearl-piece"
+          className={`drag-piece piece piece-${material.id}`}
           aria-hidden="true"
           style={
             {

@@ -1,4 +1,5 @@
 import type { EnhanceOptions } from './enhance';
+import { DEFAULT_MATERIAL, materialInfo, type GridMaterial } from './materials';
 
 export const WORKING_RESOLUTIONS = [800, 1200, 1600, 2000, 2400] as const;
 export const DEFAULT_WORKING_RESOLUTION = 1200;
@@ -41,11 +42,7 @@ export const DEFAULT_PUZZLE_KIND: PuzzleKind = 'paint';
 /** Absorbs float error so an exact fit is not cropped by a whole bead. */
 const GRID_ROUNDING_EPSILON = 1e-6;
 
-/** Standard square pegboard edge, in beads. */
-export const BEAD_BOARD_SIZE = 29;
-/** Selectable sizes for the shorter side of the picture, in whole boards. */
-export const BEAD_BOARD_COUNTS = [1, 2, 3, 4] as const;
-export const DEFAULT_BEAD_SHORT_SIDE = BEAD_BOARD_SIZE * 2;
+export const DEFAULT_BEAD_SHORT_SIDE = materialInfo(DEFAULT_MATERIAL).defaultShortSide;
 
 /** Grid cell counts drawn from the photo; the longer side is cropped by under one bead. */
 export function beadGridSize(width: number, height: number, shortSide: number): { columns: number; rows: number } {
@@ -64,6 +61,7 @@ export interface PuzzleOptions extends EnhanceOptions {
   blurRadius: number;
   /** Beads along the shorter side of the picture. */
   beadShortSide: number;
+  material: GridMaterial;
 }
 
 /** Photo correction applied before colors are chosen. */
@@ -79,6 +77,7 @@ export interface TuningSettings extends LookSettings {
   /** Missing on paintings saved before bead mode existed. */
   kind?: PuzzleKind;
   beadShortSide?: number;
+  material?: GridMaterial;
   colorCount: number;
   detailLevel: number;
   blurRadius: number;
@@ -122,6 +121,7 @@ export function resolvePuzzleOptions(width: number, height: number, settings: Tu
   return {
     kind: settings.kind ?? DEFAULT_PUZZLE_KIND,
     beadShortSide: settings.beadShortSide ?? DEFAULT_BEAD_SHORT_SIDE,
+    material: settings.material ?? DEFAULT_MATERIAL,
     colorCount: settings.colorCount,
     minArea: Math.max(1, Math.round(DETAIL_MIN_AREA_PER_MEGAPIXEL[levelIndex] * megapixels)),
     minRadius: MIN_REGION_RADIUS_PX * Math.sqrt(megapixels),

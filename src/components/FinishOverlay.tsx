@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { Puzzle } from '../engine/pipeline';
+import { materialInfo } from '../engine/materials';
 import { paletteHex } from '../render/colorUtils';
 import { Confetti } from './Confetti';
 
@@ -19,16 +20,18 @@ export function FinishOverlay({ puzzle, name, onAdmire, onGallery }: FinishOverl
     () => Array.from({ length: puzzle.colorCount }, (_, i) => paletteHex(puzzle.palette, i)),
     [puzzle],
   );
+  const isGrid = puzzle.kind === 'beads';
+  const material = materialInfo(puzzle.kind === 'beads' ? puzzle.material : undefined);
   const count = Math.max(MIN_FINISH_CONFETTI, colors.length * FINISH_CONFETTI_PER_COLOR);
 
   return (
     <div className="finish-overlay" role="dialog" aria-modal="true" aria-labelledby="finish-title">
-      <Confetti colors={colors} count={count} variant={puzzle.kind === 'beads' ? 'pearls' : 'paper'} />
+      <Confetti colors={colors} count={count} variant={isGrid ? material.id : 'paper'} />
       <div className="finish-card">
         <h2 id="finish-title">Finished!</h2>
         <p>
-          {puzzle.kind === 'beads' ? 'You placed every bead in' : 'You painted'} <strong>{name}</strong>:{' '}
-          {puzzle.regionCount} {puzzle.kind === 'beads' ? 'beads' : 'areas'} in {puzzle.colorCount} colors.
+          {isGrid ? `You placed every piece of` : 'You painted'} <strong>{name}</strong>:{' '}
+          {puzzle.regionCount.toLocaleString()} {isGrid ? material.unit : 'areas'} in {puzzle.colorCount} colors.
         </p>
         <div className="finish-actions">
           <button type="button" className="button" onClick={onAdmire}>

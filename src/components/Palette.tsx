@@ -1,4 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type PointerEvent } from 'react';
+import { DEFAULT_MATERIAL } from '../engine/materials';
 import type { Puzzle } from '../engine/pipeline';
 import { contrastingText, paletteHex } from '../render/colorUtils';
 
@@ -17,6 +18,7 @@ interface PaletteProps {
 export function Palette({ puzzle, filledArea, selected, onSelect, onPiecePointerDown }: PaletteProps) {
   const swatchRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const isBeads = puzzle.kind === 'beads';
+  const pieceClass = isBeads ? ` piece piece-${puzzle.material ?? DEFAULT_MATERIAL}` : '';
 
   // Keep the active color in view, including when finishing a color selects the next one.
   useEffect(() => {
@@ -50,13 +52,13 @@ export function Palette({ puzzle, filledArea, selected, onSelect, onPiecePointer
             onPointerDown={complete || !onPiecePointerDown ? undefined : (event) => onPiecePointerDown(color, event)}
           >
             <span className="swatch-ring">
-              <span className={`swatch-dot${isBeads ? ' pearl-piece' : ''}`}>
+              <span className={`swatch-dot${pieceClass}`}>
                 {complete ? (
                   <svg className="swatch-check" viewBox="0 0 24 24" aria-label="Complete">
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
                   </svg>
                 ) : (
-                  color + 1
+                  <span className="swatch-label">{color + 1}</span>
                 )}
               </span>
             </span>

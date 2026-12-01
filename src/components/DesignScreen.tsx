@@ -1,13 +1,10 @@
-import { useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import { useState, type ChangeEvent, type CSSProperties, type KeyboardEvent } from 'react';
 import type { PuzzleEngine } from '../engine/client';
 import {
-  BEAD_BOARD_COUNTS,
-  BEAD_BOARD_SIZE,
   BLUR_RADIUS_MAX,
   COLOR_COUNT_MAX,
   COLOR_COUNT_MIN,
   CUSTOM_DIFFICULTY_ID,
-  DEFAULT_BEAD_SHORT_SIDE,
   DEFAULT_PUZZLE_KIND,
   DETAIL_MIN_AREA_PER_MEGAPIXEL,
   DIFFICULTY_LEVELS,
@@ -21,6 +18,7 @@ import {
   type TuningSettings,
 } from '../engine/config';
 import type { SourceImage } from '../engine/image';
+import { DEFAULT_MATERIAL, MATERIALS, materialInfo, type GridMaterial } from '../engine/materials';
 import type { Puzzle } from '../engine/pipeline';
 import { useLookThumbnails } from '../hooks/useLookThumbnails';
 import { usePuzzleBuild } from '../hooks/usePuzzleBuild';
@@ -44,7 +42,7 @@ const COMPARE_KEYS = new Set([' ', 'Enter']);
 
 const KIND_OPTIONS: { kind: PuzzleKind; label: string }[] = [
   { kind: 'paint', label: 'Paint by numbers' },
-  { kind: 'beads', label: 'Bead art' },
+  { kind: 'beads', label: 'Pixel art' },
 ];
 
 const KIND_COPY: Record<PuzzleKind, { title: string; intro: string; start: string }> = {
@@ -54,12 +52,14 @@ const KIND_COPY: Record<PuzzleKind, { title: string; intro: string; start: strin
     start: 'Start painting',
   },
   beads: {
-    title: 'Design your bead art',
-    intro: 'This is how your beads will look when every one is placed. Pick a look, board size and difficulty.',
-    start: 'Start placing beads',
+    title: 'Design your pixel art',
+    intro: 'This is how it will look when every piece is placed. Pick a material, size, look and difficulty.',
+    start: 'Start placing',
   },
 };
 const NO_OP = () => {};
+/** Color the material picker shows each sample piece in. */
+const MATERIAL_SAMPLE_COLOR = '#4f46e5';
 
 interface DesignScreenProps {
   engine: PuzzleEngine | null;
@@ -81,12 +81,26 @@ export function DesignScreen(props: DesignScreenProps) {
   const [comparing, setComparing] = useState(false);
 
   const kind = settings.kind ?? DEFAULT_PUZZLE_KIND;
-  const beadShortSide = settings.beadShortSide ?? DEFAULT_BEAD_SHORT_SIDE;
+  const material = settings.material ?? DEFAULT_MATERIAL;
+  const info = materialInfo(material);
+  // A size picked for another material may not be offered for this one.
+  const beadShortSide = info.shortSides.includes(settings.beadShortSide ?? NaN)
+    ? (settings.beadShortSide as number)
+    : info.defaultShortSide;
   const copy = KIND_COPY[kind];
   const lookId = matchLookPreset(settings);
   const difficultyId = matchDifficulty(settings);
   const puzzle = result?.puzzle ?? null;
 
+  const applyMaterial = (next: GridMaterial) => {
+    const nextInfo = materialInfo(next);
+    const keepSize = nextInfo.shortSides.includes(beadShortSide);
+    onSettingsChange({
+      ...settings,
+      material: next,
+      beadShortSide: keepSize ? beadShortSide : nextInfo.defaultShortSide,
+    });
+  };
   const applyLook = (id: string) => {
     const preset = LOOK_PRESETS.find((candidate) => candidate.id === id);
     if (preset) onSettingsChange({ ...settings, ...preset.look });
@@ -166,14 +180,35 @@ export function DesignScreen(props: DesignScreenProps) {
         </div>
 
         {kind === 'beads' && (
-          <div className="panel-section">
-            <h2>Board size</h2>
-            <div className="segmented" role="radiogroup" aria-label="Beads on the shorter side">
-              {BEAD_BOARD_COUNTS.map((boards) => {
-                const side = boards * BEAD_BOARD_SIZE;
-                return (
+          <>
+            <div className="panel-section">
+              <h2>Material</h2>
+              <div className="material-picker" role="radiogroup" aria-label="Material">
+                {MATERIALS.map((option) => (
                   <button
-                    key={boards}
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={material === option.id}
+                    className={`material-option${material === option.id ? ' is-active' : ''}`}
+                    onClick={() => applyMaterial(option.id)}
+                  >
+                    <span
+                      className={`piece piece-${option.id}`}
+                      style={{ '--swatch': MATERIAL_SAMPLE_COLOR } as CSSProperties}
+                      aria-hidden="true"
+                    />
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="panel-section">
+              <h2>Size</h2>
+              <div className="segmented" role="radiogroup" aria-label={`${info.unit} on the shorter side`}>
+                {info.shortSides.map((side) => (
+                  <button
+                    key={side}
                     type="button"
                     role="radio"
                     aria-checked={beadShortSide === side}
@@ -182,11 +217,11 @@ export function DesignScreen(props: DesignScreenProps) {
                   >
                     {side}
                   </button>
-                );
-              })}
+                ))}
+              </div>
+              <p className="estimate">{info.sizeNote}</p>
             </div>
-            <p className="estimate">Beads along the shorter side. One standard pegboard is {BEAD_BOARD_SIZE} beads.</p>
-          </div>
+          </>
         )}
 
         <div className="panel-section">
@@ -215,7 +250,7 @@ export function DesignScreen(props: DesignScreenProps) {
               {difficultyId === CUSTOM_DIFFICULTY_ID && 'Custom | '}
               {puzzle.colorCount} colors |{' '}
               {puzzle.kind === 'beads'
-                ? `${puzzle.width} x ${puzzle.height} beads (${puzzle.regionCount.toLocaleString()})`
+                ? `${puzzle.width} x ${puzzle.height} ${info.unit} (${puzzle.regionCount.toLocaleString()})`
                 : `${puzzle.regionCount} areas`}
             </p>
           )}

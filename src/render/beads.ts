@@ -1,5 +1,7 @@
+import { DEFAULT_MATERIAL, type GridMaterial } from '../engine/materials';
 import type { BeadPuzzle } from '../engine/pipeline';
 import type { ViewTransform } from '../viewport/ViewportController';
+import { BOARD_STYLES, drawPiece, rgbString, type BoardStyle, type Rgb } from './pieces';
 import type { DisplayState } from './raster';
 
 const RGB_CHANNELS = 3;
@@ -16,100 +18,20 @@ const MIN_PEG_CELL_PX = 5;
 /** Thumbnails render at least this many px per bead, then display scaled down with smoothing. */
 const MIN_THUMBNAIL_CELL_PX = 8;
 
-export const BOARD_COLOR = '#fbfbfd';
 const PEG_COLOR = '#cfcfd8';
 const PEG_RADIUS_OF_CELL = 0.14;
 const HIGHLIGHT_MIX_TO_WHITE = 0.72;
+const WHITE_CHANNEL = 255;
+const WHITE_RGB: Rgb = [WHITE_CHANNEL, WHITE_CHANNEL, WHITE_CHANNEL];
 const HIGHLIGHT_INSET_OF_CELL = 0.06;
 const LABEL_COLOR = '#55555c';
 const LABEL_FONT_FAMILY = 'system-ui, sans-serif';
 const MIN_LABEL_CELL_PX = 16;
 const LABEL_FONT_OF_CELL = 0.42;
 
-/** Pearl geometry and light, as fractions of the sprite or bead radius. */
-const PEARL = {
-  /** Leaves room inside the cell for the drop shadow, cast down and right away from the light. */
-  radiusOfSprite: 0.41,
-  shadowAlpha: 0.4,
-  shadowBlur: 0.16,
-  shadowOffsetX: 0.06,
-  shadowOffsetY: 0.12,
-  lightOffset: -0.38,
-  lightInnerRadius: 0.08,
-  lightOuterRadius: 1.45,
-  lightMix: 0.5,
-  midStop: 0.45,
-  shadeMix: 0.5,
-  glossX: -0.36,
-  glossY: -0.42,
-  glossRadiusX: 0.3,
-  glossRadiusY: 0.18,
-  glossRotation: -0.6,
-  glossAlpha: 0.8,
-} as const;
-
-type Rgb = readonly [number, number, number];
-const WHITE: Rgb = [255, 255, 255];
-const BLACK: Rgb = [0, 0, 0];
-
-function rgbString(rgb: Rgb): string {
-  return `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]})`;
-}
-
-function mix(from: Rgb, to: Rgb, amount: number): string {
-  const channel = (i: number) => Math.round(from[i] + (to[i] - from[i]) * amount);
-  return `rgb(${channel(0)} ${channel(1)} ${channel(2)})`;
-}
-
 function paletteRgb(palette: Uint8Array, color: number): Rgb {
   const o = color * RGB_CHANNELS;
   return [palette[o], palette[o + 1], palette[o + 2]];
-}
-
-function drawPearl(ctx: CanvasRenderingContext2D, rgb: Rgb, size: number): void {
-  const center = size * HALF;
-  const radius = size * PEARL.radiusOfSprite;
-
-  const lightX = center + radius * PEARL.lightOffset;
-  const lightY = center + radius * PEARL.lightOffset;
-  const body = ctx.createRadialGradient(
-    lightX,
-    lightY,
-    radius * PEARL.lightInnerRadius,
-    lightX,
-    lightY,
-    radius * PEARL.lightOuterRadius,
-  );
-  body.addColorStop(0, mix(rgb, WHITE, PEARL.lightMix));
-  body.addColorStop(PEARL.midStop, rgbString(rgb));
-  body.addColorStop(1, mix(rgb, BLACK, PEARL.shadeMix));
-  ctx.fillStyle = body;
-  ctx.shadowColor = `rgb(0 0 0 / ${PEARL.shadowAlpha})`;
-  ctx.shadowBlur = radius * PEARL.shadowBlur;
-  ctx.shadowOffsetX = radius * PEARL.shadowOffsetX;
-  ctx.shadowOffsetY = radius * PEARL.shadowOffsetY;
-  ctx.beginPath();
-  ctx.arc(center, center, radius, 0, FULL_TURN);
-  ctx.fill();
-  ctx.shadowColor = 'transparent';
-
-  const glossX = center + radius * PEARL.glossX;
-  const glossY = center + radius * PEARL.glossY;
-  const gloss = ctx.createRadialGradient(glossX, glossY, 0, glossX, glossY, radius * PEARL.glossRadiusX);
-  gloss.addColorStop(0, `rgb(255 255 255 / ${PEARL.glossAlpha})`);
-  gloss.addColorStop(1, 'rgb(255 255 255 / 0)');
-  ctx.fillStyle = gloss;
-  ctx.beginPath();
-  ctx.ellipse(
-    glossX,
-    glossY,
-    radius * PEARL.glossRadiusX,
-    radius * PEARL.glossRadiusY,
-    PEARL.glossRotation,
-    0,
-    FULL_TURN,
-  );
-  ctx.fill();
 }
 
 function spriteSizeIndex(devicePx: number): number {
@@ -117,21 +39,47 @@ function spriteSizeIndex(devicePx: number): number {
   return index === -1 ? SPRITE_SIZES_PX.length - 1 : index;
 }
 
-/** Shaded beads per palette color at several sizes, rendered lazily, plus highlight colors. */
+function highlightRgb(rgb: Rgb): Rgb {
+  const toWhite = (channel: number) => Math.round(channel + (WHITE_CHANNEL - channel) * HIGHLIGHT_MIX_TO_WHITE);
+  return [toWhite(rgb[0]), toWhite(rgb[1]), toWhite(rgb[2])];
+}
+
+/**
+ * Pieces of one material in every palette color, rendered lazily at several sizes.
+ * Highlighted (selected color) and baseplate variants share the cache.
+ */
 export class BeadSprites {
+  readonly material: GridMaterial;
+  readonly board: BoardStyle;
   readonly highlightColors: string[];
+  /** Palette colors, then their highlight tints, then the baseplate color. */
   private readonly colors: Rgb[];
+  private readonly colorCount: number;
   private readonly cache = new Map<number, HTMLCanvasElement>();
 
-  constructor(palette: Uint8Array, colorCount: number) {
-    this.colors = Array.from({ length: colorCount }, (_, color) => paletteRgb(palette, color));
-    this.highlightColors = this.colors.map((rgb) => mix(rgb, WHITE, HIGHLIGHT_MIX_TO_WHITE));
+  constructor(palette: Uint8Array, colorCount: number, material: GridMaterial) {
+    this.material = material;
+    this.board = BOARD_STYLES[material];
+    this.colorCount = colorCount;
+    const base = Array.from({ length: colorCount }, (_, color) => paletteRgb(palette, color));
+    const highlights = base.map(highlightRgb);
+    this.colors = [...base, ...highlights, this.board.studRgb ?? WHITE_RGB];
+    this.highlightColors = highlights.map(rgbString);
   }
 
-  /** Bead sprite for a color, sized for a cell of the given device-pixel width. */
-  get(color: number, devicePx: number): HTMLCanvasElement {
+  /** Piece in a palette color, sized for a cell of the given device-pixel width. */
+  piece(color: number, devicePx: number): HTMLCanvasElement {
+    return this.sprite(color, devicePx);
+  }
+
+  /** Empty baseplate stud, tinted when its spot belongs to the selected color. */
+  emptyStud(color: number, highlighted: boolean, devicePx: number): HTMLCanvasElement {
+    return this.sprite(highlighted ? this.colorCount + color : this.colorCount * 2, devicePx);
+  }
+
+  private sprite(index: number, devicePx: number): HTMLCanvasElement {
     const sizeIndex = spriteSizeIndex(devicePx);
-    const key = color * SPRITE_SIZES_PX.length + sizeIndex;
+    const key = index * SPRITE_SIZES_PX.length + sizeIndex;
     let sprite = this.cache.get(key);
     if (!sprite) {
       const size = SPRITE_SIZES_PX[sizeIndex];
@@ -139,7 +87,7 @@ export class BeadSprites {
       sprite.width = size;
       sprite.height = size;
       const ctx = sprite.getContext('2d');
-      if (ctx) drawPearl(ctx, this.colors[color], size);
+      if (ctx) drawPiece(ctx, this.material, this.colors[index], size);
       this.cache.set(key, sprite);
     }
     return sprite;
@@ -171,11 +119,12 @@ export function drawBeadBoard(
   const lastRow = Math.min(rows - 1, Math.floor((viewHeight - transform.y) / cellPx));
   if (firstColumn > lastColumn || firstRow > lastRow) return;
 
-  ctx.fillStyle = BOARD_COLOR;
+  ctx.fillStyle = sprites.board.color;
   ctx.fillRect(transform.x, transform.y, columns * cellPx, rows * cellPx);
 
   const cellDevicePx = cellPx * pixelRatio;
-  const showPegs = cellDevicePx >= MIN_PEG_CELL_PX;
+  const showPegs = cellDevicePx >= MIN_PEG_CELL_PX && sprites.board.emptySpot === 'peg';
+  const showStuds = sprites.board.emptySpot === 'stud';
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   const showAll = state.mode !== 'puzzle';
@@ -191,10 +140,13 @@ export function drawBeadBoard(
       const color = regionColor[cell];
       const x = transform.x + column * cellPx;
       if (showAll || state.filled[cell]) {
-        ctx.drawImage(sprites.get(color, cellDevicePx), x, y, cellPx, cellPx);
+        ctx.drawImage(sprites.piece(color, cellDevicePx), x, y, cellPx, cellPx);
         continue;
       }
-      if (ghostUnplaced || color === state.highlightColor) {
+      const highlighted = ghostUnplaced || color === state.highlightColor;
+      if (showStuds) {
+        ctx.drawImage(sprites.emptyStud(color, highlighted, cellDevicePx), x, y, cellPx, cellPx);
+      } else if (highlighted) {
         ctx.fillStyle = sprites.highlightColors[color];
         ctx.fillRect(x + inset, y + inset, cellPx - inset * 2, cellPx - inset * 2);
       }
@@ -237,7 +189,7 @@ export function renderBeadCanvas(puzzle: BeadPuzzle, maxSide: number, filled?: U
   drawBeadBoard(
     ctx,
     puzzle,
-    new BeadSprites(puzzle.palette, puzzle.colorCount),
+    new BeadSprites(puzzle.palette, puzzle.colorCount, puzzle.material ?? DEFAULT_MATERIAL),
     state,
     { scale: cellPx, x: 0, y: 0 },
     canvas.width,

@@ -285,9 +285,12 @@ body,
   color: var(--muted);
 }
 
-/* A shaded bead drawn in CSS from --swatch, matching the board's pearl sprites. */
-.pearl-piece {
+/* Grid pieces drawn in CSS from --swatch, matching the board's canvas pieces. Light from the top left. */
+.piece {
   position: relative;
+}
+
+.piece.piece-pearl {
   border-radius: 50%;
   background: radial-gradient(
     circle at 31% 31%,
@@ -298,7 +301,7 @@ body,
   box-shadow: 0.06em 0.14em 0.22em rgb(0 0 0 / 0.4);
 }
 
-.pearl-piece::after {
+.piece.piece-pearl::before {
   content: '';
   position: absolute;
   left: 18%;
@@ -308,7 +311,97 @@ body,
   border-radius: 50%;
   background: radial-gradient(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0) 70%);
   transform: rotate(-35deg);
-  pointer-events: none;
+}
+
+.piece.piece-fuse {
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      circle,
+      var(--piece-hole, #f4f4f7) 0 15%,
+      color-mix(in srgb, var(--swatch) 55%, #000000) 16% 20%,
+      transparent 21%
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--swatch) 65%, #ffffff),
+      var(--swatch) 50%,
+      color-mix(in srgb, var(--swatch) 65%, #000000)
+    );
+  box-shadow: 0.05em 0.1em 0.16em rgb(0 0 0 / 0.35);
+}
+
+.piece.piece-brick {
+  border-radius: 10%;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--swatch) 72%, #ffffff),
+    var(--swatch) 35% 65%,
+    color-mix(in srgb, var(--swatch) 72%, #000000)
+  );
+  box-shadow: 0.03em 0.06em 0.1em rgb(0 0 0 / 0.3);
+}
+
+.piece.piece-brick::before {
+  content: '';
+  position: absolute;
+  inset: 20%;
+  border-radius: 50%;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--swatch) 78%, #ffffff),
+    color-mix(in srgb, var(--swatch) 82%, #000000)
+  );
+  box-shadow:
+    0.05em 0.09em 0.1em rgb(0 0 0 / 0.4),
+    inset 0.04em 0.04em 0.03em rgb(255 255 255 / 0.5);
+}
+
+.piece.piece-crochet {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.piece.piece-crochet::before,
+.piece.piece-crochet::after {
+  content: '';
+  position: absolute;
+  top: 2%;
+  width: 40%;
+  height: 96%;
+  border-radius: 50%;
+  background:
+    repeating-linear-gradient(
+      var(--ply-angle),
+      rgb(0 0 0 / 0.2) 0 0.05em,
+      transparent 0.05em 0.17em
+    ),
+    radial-gradient(
+      circle at 35% 30%,
+      color-mix(in srgb, var(--swatch) 75%, #ffffff),
+      color-mix(in srgb, var(--swatch) 65%, #000000)
+    );
+  filter: drop-shadow(0.03em 0.05em 0.04em rgb(0 0 0 / 0.3));
+}
+
+.piece.piece-crochet::before {
+  --ply-angle: 60deg;
+  left: 8%;
+  transform: rotate(-22deg);
+}
+
+.piece.piece-crochet::after {
+  --ply-angle: 120deg;
+  right: 8%;
+  transform: rotate(22deg);
+}
+
+/* Labels sit above the pieces' pseudo-element shading. */
+.swatch-label,
+.swatch-check {
+  position: relative;
+  z-index: 1;
 }
 
 /* Horizontal swipes scroll the palette; upward drags pick up a bead. */
@@ -317,6 +410,7 @@ body,
 }
 
 .palette.is-beads .swatch-dot {
+  --piece-hole: var(--surface);
   font-size: 13px;
   text-shadow: 0 0 2px color-mix(in srgb, var(--swatch) 70%, transparent);
 }
@@ -772,11 +866,9 @@ body,
   animation-fill-mode: forwards;
 }
 
-.confetti.is-pearls span {
-  border-radius: 50%;
-  /* Beads keep their light from the top left, so they fall without spinning. */
+.confetti.is-pieces span {
+  /* Pieces keep their light from the top left, so they fall without spinning. */
   animation-name: bead-fall;
-  box-shadow: 0.06em 0.14em 0.22em rgb(0 0 0 / 0.4);
 }
 
 @keyframes bead-fall {
@@ -905,4 +997,35 @@ body,
   font-size: 11px;
   color: var(--muted);
   text-align: center;
+}
+
+.material-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+
+.material-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.material-option.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.material-option .piece {
+  --piece-hole: var(--surface);
+  flex: none;
+  width: 26px;
+  height: 26px;
+  font-size: 26px;
 }

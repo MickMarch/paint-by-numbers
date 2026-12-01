@@ -72,6 +72,7 @@ export function buildBeadPuzzle(
 
   return {
     kind: 'beads',
+    material: options.material,
     width: columns,
     height: rows,
     labels,

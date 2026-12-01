@@ -13,7 +13,11 @@
   --channel-banner-height: 0px;
   /* The dev banner absorbs the notch inset, so screens below it skip theirs. */
   --screen-safe-top: env(safe-area-inset-top);
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
   color: var(--text);
   background: var(--bg);
 }
@@ -36,7 +40,7 @@ button,
 }
 
 /* Dev builds show a banner above every screen; screens shrink to make room. */
-:root[data-channel='dev'] {
+:root[data-channel="dev"] {
   --channel-banner-height: calc(26px + env(safe-area-inset-top));
   --screen-safe-top: 0px;
 }
@@ -169,7 +173,7 @@ body,
   outline: none;
 }
 
-.puzzle-view[data-cursor='paint'] {
+.puzzle-view[data-cursor="paint"] {
   cursor: var(--paint-cursor);
 }
 
@@ -246,7 +250,10 @@ body,
   width: var(--swatch-size);
   height: var(--swatch-size);
   border-radius: 50%;
-  background: conic-gradient(var(--accent) var(--progress), var(--ring-track) 0);
+  background: conic-gradient(
+    var(--accent) var(--progress),
+    var(--ring-track) 0
+  );
 }
 
 .swatch.is-selected .swatch-ring {
@@ -302,7 +309,7 @@ body,
 }
 
 .piece.piece-pearl::before {
-  content: '';
+  content: "";
   position: absolute;
   left: 18%;
   top: 14%;
@@ -343,7 +350,7 @@ body,
 }
 
 .piece.piece-brick::before {
-  content: '';
+  content: "";
   position: absolute;
   inset: 20%;
   border-radius: 50%;
@@ -355,6 +362,23 @@ body,
   box-shadow:
     0.05em 0.09em 0.1em rgb(0 0 0 / 0.4),
     inset 0.04em 0.04em 0.03em rgb(255 255 255 / 0.5);
+}
+
+/* Yarn tuft: strands fanning from the knot, fading into fuzz at the edge. */
+.piece.piece-latch {
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 30%, rgb(255 255 255 / 0.3), transparent 55%),
+    repeating-conic-gradient(
+      from 7deg,
+      color-mix(in srgb, var(--swatch) 78%, #ffffff) 0 5deg,
+      var(--swatch) 5deg 11deg,
+      color-mix(in srgb, var(--swatch) 80%, #000000) 11deg 14deg,
+      var(--swatch) 14deg 19deg
+    );
+  -webkit-mask: radial-gradient(circle, #000 50%, transparent 71%);
+  mask: radial-gradient(circle, #000 50%, transparent 71%);
+  scale: 1.2;
 }
 
 /* Labels sit above the pieces' pseudo-element shading. */
@@ -383,7 +407,7 @@ body,
   font-size: 16px;
 }
 
-.fast-toggle[aria-pressed='true'] {
+.fast-toggle[aria-pressed="true"] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-text);

@@ -7,11 +7,25 @@ const REVERSED_BIT = 1;
 const OUTSIDE = -1;
 const HALF = 0.5;
 
+/** Anything that accepts path commands: a canvas Path2D or an SVG path builder. */
+export interface PathSink {
+  moveTo(x: number, y: number): void;
+  lineTo(x: number, y: number): void;
+  quadraticCurveTo(cx: number, cy: number, x: number, y: number): void;
+  closePath(): void;
+}
+
 /**
  * Appends a chain as midpoint quadratic curves. The construction is symmetric, so a
  * chain traced forward or backward yields the identical curve on both sides.
  */
-function appendChain(path: Path2D, data: VectorData, chain: number, reversed: boolean, startNew: boolean): void {
+export function appendChain(
+  path: PathSink,
+  data: VectorData,
+  chain: number,
+  reversed: boolean,
+  startNew: boolean,
+): void {
   const start = data.chainOffsets[chain];
   const count = data.chainOffsets[chain + 1] - start;
   const pts = data.chainPoints;
@@ -42,6 +56,21 @@ function appendChain(path: Path2D, data: VectorData, chain: number, reversed: bo
   path.lineTo(px(count - 1), py(count - 1));
 }
 
+/** Appends every ring that bounds a region, holes included. */
+export function appendRegion(path: PathSink, data: VectorData, region: number): void {
+  let ringStart = true;
+  for (let i = data.regionRingOffsets[region]; i < data.regionRingOffsets[region + 1]; i++) {
+    const entry = data.ringEntries[i];
+    if (entry === RING_END) {
+      path.closePath();
+      ringStart = true;
+      continue;
+    }
+    appendChain(path, data, entry >> 1, (entry & REVERSED_BIT) === REVERSED_BIT, ringStart);
+    ringStart = false;
+  }
+}
+
 function rgbKey(rgb: number[]): string {
   return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
 }
@@ -55,17 +84,7 @@ export class VectorScene {
     this.regionPaths = new Array(puzzle.regionCount);
     for (let region = 0; region < puzzle.regionCount; region++) {
       const path = new Path2D();
-      let ringStart = true;
-      for (let i = data.regionRingOffsets[region]; i < data.regionRingOffsets[region + 1]; i++) {
-        const entry = data.ringEntries[i];
-        if (entry === RING_END) {
-          path.closePath();
-          ringStart = true;
-          continue;
-        }
-        appendChain(path, data, entry >> 1, (entry & REVERSED_BIT) === REVERSED_BIT, ringStart);
-        ringStart = false;
-      }
+      appendRegion(path, data, region);
       this.regionPaths[region] = path;
     }
   }

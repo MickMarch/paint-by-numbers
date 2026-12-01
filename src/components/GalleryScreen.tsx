@@ -17,6 +17,7 @@ interface GalleryScreenProps {
   onChoosePhoto(file: File): void;
   onOpen(id: string): void;
   onRemake(id: string): void;
+  onPrint(id: string): void;
   onDelete(id: string): void;
   lastBackupAt: number | null;
   backupBusy: boolean;
@@ -148,6 +149,9 @@ export function GalleryScreen(props: GalleryScreenProps) {
             <div className="card-actions">
               <button type="button" className="link-button" onClick={() => props.onRemake(project.id)}>
                 Remake
+              </button>
+              <button type="button" className="link-button" onClick={() => props.onPrint(project.id)}>
+                Print
               </button>
               <button type="button" className="link-button danger" onClick={() => handleDelete(project)}>
                 Delete

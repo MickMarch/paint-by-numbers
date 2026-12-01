@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { DesignScreen } from './components/DesignScreen';
 import { GalleryScreen } from './components/GalleryScreen';
 import { PlayScreen } from './components/PlayScreen';
+import { PrintKitScreen } from './components/PrintKitScreen';
 import { PuzzleEngine } from './engine/client';
 import {
   DEFAULT_BEAD_SHORT_SIDE,
@@ -79,6 +80,7 @@ export default function App() {
   const [resolution, setResolution] = useState(DEFAULT_WORKING_RESOLUTION);
   const [settings, setSettings] = useState<TuningSettings>(DEFAULT_SETTINGS);
   const [activeProject, setActiveProject] = useState<LoadedProject | null>(null);
+  const [printProject, setPrintProject] = useState<LoadedProject | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastBackupAt, setLastBackupAt] = useState(preferences.lastBackupAt);
   const [backupBusy, setBackupBusy] = useState(false);
@@ -121,6 +123,12 @@ export default function App() {
     const project = await loadProject(id);
     if (!project) return;
     startDraft(project.data.photo, project.meta.name, project.data.settings, project.data.resolution);
+  };
+
+  const handlePrint = async (id: string) => {
+    const project = await loadProject(id);
+    if (project) setPrintProject(project);
+    else setError('That painting could not be opened.');
   };
 
   const handleDelete = async (id: string) => {
@@ -178,6 +186,16 @@ export default function App() {
     void refreshProjects();
   };
 
+  if (printProject) {
+    return (
+      <PrintKitScreen
+        name={printProject.meta.name}
+        puzzle={printProject.data.puzzle}
+        onClose={() => setPrintProject(null)}
+      />
+    );
+  }
+
   if (activeProject) {
     return <PlayScreen key={activeProject.meta.id} project={activeProject} onExit={returnToGallery} />;
   }
@@ -207,6 +225,7 @@ export default function App() {
       onChoosePhoto={handleChoosePhoto}
       onOpen={handleOpen}
       onRemake={handleRemake}
+      onPrint={handlePrint}
       onDelete={handleDelete}
       lastBackupAt={lastBackupAt}
       backupBusy={backupBusy}

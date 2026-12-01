@@ -774,7 +774,15 @@ body,
 
 .confetti.is-pearls span {
   border-radius: 50%;
+  /* Beads keep their light from the top left, so they fall without spinning. */
+  animation-name: bead-fall;
   box-shadow: 0.06em 0.14em 0.22em rgb(0 0 0 / 0.4);
+}
+
+@keyframes bead-fall {
+  to {
+    transform: translate(var(--drift), 110vh);
+  }
 }
 
 @keyframes confetti-fall {

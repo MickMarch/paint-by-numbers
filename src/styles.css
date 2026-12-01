@@ -19,6 +19,19 @@
   box-sizing: border-box;
 }
 
+/* Long presses on controls must not start text selection or the iOS callout menu. */
+button,
+.toolbar,
+.palette-dock {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hold-button {
+  touch-action: none;
+}
+
 html,
 body,
 #root {
@@ -669,7 +682,9 @@ body,
 .confetti {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
+  z-index: 5;
 }
 
 .confetti span {
@@ -678,6 +693,7 @@ body,
   width: 9px;
   height: 14px;
   border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12);
   animation-name: confetti-fall;
   animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1);
   animation-fill-mode: forwards;

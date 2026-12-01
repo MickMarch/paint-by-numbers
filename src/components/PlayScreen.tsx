@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAutosave } from '../hooks/useAutosave';
+import { paletteHex } from '../render/colorUtils';
 import type { LoadedProject, ProjectProgress } from '../storage/projects';
+import { Confetti, CONFETTI_LIFETIME_MS } from './Confetti';
 import { FinishOverlay } from './FinishOverlay';
 import { Palette } from './Palette';
 import { PuzzleView } from './PuzzleView';
@@ -8,6 +10,12 @@ import { PuzzleView } from './PuzzleView';
 const PERCENT = 100;
 const NOTICE_MS = 2200;
 const NO_HINT_NOTICE = 'Every area of this color is painted.';
+const COLOR_DONE_CONFETTI = 36;
+
+interface ColorBurst {
+  id: number;
+  color: string;
+}
 
 interface PlayScreenProps {
   project: LoadedProject;
@@ -28,7 +36,9 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [showFinish, setShowFinish] = useState(false);
   const [fitRequest, setFitRequest] = useState(0);
+  const [burst, setBurst] = useState<ColorBurst | null>(null);
   const noticeTimerRef = useRef(0);
+  const burstTimerRef = useRef(0);
   const { filled, selectedColor } = progress;
 
   const filledArea = useMemo(() => {
@@ -46,12 +56,24 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
   const percent = isComplete ? PERCENT : Math.floor((paintedArea / totalArea) * PERCENT);
 
   useAutosave(project.meta, puzzle, progress, percent);
-  useEffect(() => () => window.clearTimeout(noticeTimerRef.current), []);
+  useEffect(
+    () => () => {
+      window.clearTimeout(noticeTimerRef.current);
+      window.clearTimeout(burstTimerRef.current);
+    },
+    [],
+  );
 
   const showNotice = (message: string) => {
     setNotice(message);
     window.clearTimeout(noticeTimerRef.current);
     noticeTimerRef.current = window.setTimeout(() => setNotice(null), NOTICE_MS);
+  };
+
+  const celebrateColor = (color: number) => {
+    setBurst((previous) => ({ id: (previous?.id ?? 0) + 1, color: paletteHex(puzzle.palette, color) }));
+    window.clearTimeout(burstTimerRef.current);
+    burstTimerRef.current = window.setTimeout(() => setBurst(null), CONFETTI_LIFETIME_MS);
   };
 
   /** Next color after `from` that still has unpainted areas, wrapping around. */
@@ -81,6 +103,8 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
     if (countUnfilled(nextFilled) === 0) {
       setShowFinish(true);
       setFitRequest((count) => count + 1);
+    } else if (colorDone) {
+      celebrateColor(selectedColor);
     }
   };
 
@@ -111,7 +135,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
           )}
           <button
             type="button"
-            className="button"
+            className="button hold-button"
             onPointerDown={() => setPeeking(true)}
             onPointerUp={() => setPeeking(false)}
             onPointerLeave={() => setPeeking(false)}
@@ -134,6 +158,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
           onHintResult={handleHintResult}
           fitRequest={fitRequest}
         />
+        {burst && <Confetti key={burst.id} colors={[burst.color]} count={COLOR_DONE_CONFETTI} />}
         {notice && <div className="busy">{notice}</div>}
         {showFinish && (
           <FinishOverlay

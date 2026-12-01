@@ -1,6 +1,10 @@
 // Offline support. Pages load network-first so new deploys appear right away;
 // hashed build assets are immutable, so they are served cache-first.
-const CACHE_VERSION = 'pbn-__BUILD_ID__';
+// Prod and dev share one origin, so each channel touches only its own caches and paths.
+const CACHE_PREFIX = '__CACHE_PREFIX__';
+const CACHE_VERSION = `${CACHE_PREFIX}__BUILD_ID__`;
+const EXCLUDED_SUBPATHS = __EXCLUDED_SUBPATHS__;
+const SCOPE_PATH = new URL(self.registration.scope).pathname;
 const APP_SHELL = ['./', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const ASSET_PATH = '/assets/';
 
@@ -13,7 +17,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE_VERSION).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_VERSION).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -45,6 +49,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (EXCLUDED_SUBPATHS.some((subpath) => url.pathname.startsWith(SCOPE_PATH + subpath))) return;
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request));
   } else if (url.pathname.includes(ASSET_PATH)) {

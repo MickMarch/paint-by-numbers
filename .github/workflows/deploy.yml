@@ -1,8 +1,10 @@
 name: Deploy to GitHub Pages
 
+# One Pages site holds both channels: main at the root, dev in the dev/ folder.
+# A push to either branch rebuilds both so neither channel disappears.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -14,20 +16,45 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+env:
+  PROD_BRANCH: main
+  DEV_BRANCH: dev
+  DEV_FOLDER: dev
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PROD_BRANCH }}
+          path: prod
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.DEV_BRANCH }}
+          path: dev
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run build
+          cache-dependency-path: |
+            prod/package-lock.json
+            dev/package-lock.json
+      - name: Build prod
+        working-directory: prod
+        run: |
+          npm ci
+          BUILD_ID=$(git rev-parse HEAD) APP_CHANNEL=prod npm run build
+      - name: Build dev
+        working-directory: dev
+        run: |
+          npm ci
+          BUILD_ID=$(git rev-parse HEAD) APP_CHANNEL=dev npm run build
+      - name: Combine
+        run: cp -r dev/dist "prod/dist/${DEV_FOLDER}"
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: prod/dist
 
   deploy:
     needs: build

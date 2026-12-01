@@ -1,4 +1,6 @@
-const DB_NAME = 'paint-by-numbers';
+import { STORAGE_NAMESPACE } from '../channel';
+
+const DB_NAME = STORAGE_NAMESPACE;
 const DB_VERSION = 1;
 
 export const STORES = {

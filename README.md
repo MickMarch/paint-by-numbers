@@ -24,7 +24,16 @@ npm run build      # outputs dist/
 
 ## Deployment
 
-Pushing to `main` runs `.github/workflows/deploy.yml`, which builds the app and publishes `dist/` to GitHub Pages. In the repository settings, Pages must use "GitHub Actions" as its source.
+Pushing to `main` or `dev` runs `.github/workflows/deploy.yml`, which builds both branches and publishes them as one GitHub Pages site. In the repository settings, Pages must use "GitHub Actions" as its source, and the `github-pages` environment must allow deployments from both `main` and `dev`.
+
+| Branch | URL | Channel |
+| --- | --- | --- |
+| `main` | https://mickmarch.github.io/paint-by-numbers/ | prod |
+| `dev` | https://mickmarch.github.io/paint-by-numbers/dev/ | dev |
+
+Work lands on `dev` first for testing on real devices, then merges into `main`.
+
+Both channels share one browser origin, so the build channel (`APP_CHANNEL=prod|dev`, see `vite.config.ts` and `src/channel.ts`) keeps them apart: separate IndexedDB database, preference keys, service worker caches, app name, theme color and icons (`channels/dev/icons`). The dev build installs as a separate "Paint Dev" app and never touches prod paintings. Build a dev bundle locally with `APP_CHANNEL=dev npm run build`.
 
 ## Storage notes
 

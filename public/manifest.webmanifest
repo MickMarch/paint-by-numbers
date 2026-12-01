@@ -1,13 +1,13 @@
 {
-  "name": "Paint by Numbers",
-  "short_name": "Paint",
+  "name": "__APP_NAME__",
+  "short_name": "__APP_SHORT_NAME__",
   "description": "Turn any photo into a paint by numbers you can color in.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#f6f6f8",
-  "theme_color": "#4f46e5",
+  "theme_color": "__THEME_COLOR__",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

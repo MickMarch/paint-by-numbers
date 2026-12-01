@@ -1,7 +1,9 @@
+import { PREFERENCE_PREFIX } from '../channel';
+
 /** Small per-device conveniences. Every access tolerates storage being unavailable. */
 const KEYS = {
-  lastBackupAt: 'pbn.lastBackupAt',
-  installHintDismissedAt: 'pbn.installHintDismissedAt',
+  lastBackupAt: `${PREFERENCE_PREFIX}lastBackupAt`,
+  installHintDismissedAt: `${PREFERENCE_PREFIX}installHintDismissedAt`,
 } as const;
 
 function readNumber(key: string): number | null {

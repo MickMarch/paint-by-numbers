@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { IS_DEV_CHANNEL } from '../channel';
 import { BACKUP_ACCEPT } from '../storage/backup';
 import { loadThumbnail, type ProjectMeta } from '../storage/projects';
 import { isIos, isStandalone } from '../pwa/useInstallPrompt';
@@ -155,7 +156,10 @@ export function GalleryScreen(props: GalleryScreenProps) {
           </article>
         ))}
       </div>
-      <p className="app-version">Version {__APP_VERSION__}</p>
+      <p className="app-version">
+        Version {__APP_VERSION__}
+        {IS_DEV_CHANNEL && ' (dev build)'}
+      </p>
     </main>
   );
 }

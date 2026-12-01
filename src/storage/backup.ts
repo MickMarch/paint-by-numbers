@@ -8,6 +8,7 @@
  * Typed arrays and Blobs anywhere in a record are replaced in the manifest by part
  * references, so new record fields are carried along without format changes.
  */
+import { STORAGE_NAMESPACE } from '../channel';
 import { STORES, dbGetAll, dbPutMany, type StoreName } from './db';
 
 const MAGIC = 'PBNBAK01';
@@ -18,7 +19,7 @@ const COMPRESSION = 'gzip';
 export const BACKUP_EXTENSION = '.pbn';
 export const BACKUP_ACCEPT = `${BACKUP_EXTENSION},application/gzip,application/octet-stream`;
 const BACKUP_MIME = 'application/octet-stream';
-const BACKUP_FILE_PREFIX = 'paint-by-numbers-backup-';
+const BACKUP_FILE_PREFIX = `${STORAGE_NAMESPACE}-backup-`;
 const ISO_DATE_LENGTH = 10;
 
 const TYPED_ARRAYS = {

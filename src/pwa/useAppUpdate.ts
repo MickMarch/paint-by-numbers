@@ -16,8 +16,10 @@ export function useAppUpdate(): { updateReady: boolean; reload(): void } {
   useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
     const container = navigator.serviceWorker;
-    // No controller means this is the first install, not an update.
-    const hadController = container.controller !== null;
+    // Only a previous version of this channel's worker counts. No controller, or the other
+    // channel's worker (prod's scope contains dev), means this is a first install, not an update.
+    const ownWorkerUrl = new URL(SERVICE_WORKER_URL, window.location.href).href;
+    const hadController = container.controller?.scriptURL === ownWorkerUrl;
     let registration: ServiceWorkerRegistration | null = null;
 
     const checkForUpdate = () => {

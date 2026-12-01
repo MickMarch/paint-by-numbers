@@ -4,6 +4,13 @@
 const CACHE_PREFIX = '__CACHE_PREFIX__';
 const CACHE_VERSION = `${CACHE_PREFIX}__BUILD_ID__`;
 const EXCLUDED_SUBPATHS = __EXCLUDED_SUBPATHS__;
+const OWNS_LEGACY_CACHES = __OWNS_LEGACY_CACHES__;
+/** Cache names used before channels existed, such as `pbn-3300bdc`. */
+const LEGACY_CACHE_PATTERN = /^pbn-[0-9a-z]+$/;
+
+function isOwnCache(key) {
+  return key.startsWith(CACHE_PREFIX) || (OWNS_LEGACY_CACHES && LEGACY_CACHE_PATTERN.test(key));
+}
 const SCOPE_PATH = new URL(self.registration.scope).pathname;
 const APP_SHELL = ['./', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 const ASSET_PATH = '/assets/';
@@ -17,7 +24,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_VERSION).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => isOwnCache(key) && key !== CACHE_VERSION).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });

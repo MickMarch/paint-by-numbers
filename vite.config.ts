@@ -12,6 +12,7 @@ const PLACEHOLDERS = {
   buildId: '__BUILD_ID__',
   cachePrefix: '__CACHE_PREFIX__',
   excludedSubpaths: '__EXCLUDED_SUBPATHS__',
+  ownsLegacyCaches: '__OWNS_LEGACY_CACHES__',
   appName: '__APP_NAME__',
   appShortName: '__APP_SHORT_NAME__',
   themeColor: '__THEME_COLOR__',
@@ -23,8 +24,10 @@ interface ChannelConfig {
   appName: string;
   appShortName: string;
   themeColor: string;
-  /** Cache names start with this, so each channel only ever deletes its own caches. */
+  /** Cache names start with this, so each channel only ever deletes its own caches. No prefix may start another. */
   cachePrefix: string;
+  /** Cleans up caches from builds that predate channel prefixes. */
+  ownsLegacyCaches: boolean;
   /** Paths below this build's scope that belong to another channel's service worker. */
   excludedSubpaths: string[];
   /** Replaces the default icons when set. */
@@ -37,7 +40,8 @@ const CHANNELS: Record<ChannelName, ChannelConfig> = {
     appName: 'Paint by Numbers',
     appShortName: 'Paint',
     themeColor: '#4f46e5',
-    cachePrefix: 'pbn-',
+    cachePrefix: 'pbn-prod-',
+    ownsLegacyCaches: true,
     excludedSubpaths: ['dev/'],
   },
   dev: {
@@ -45,6 +49,7 @@ const CHANNELS: Record<ChannelName, ChannelConfig> = {
     appShortName: 'Paint Dev',
     themeColor: '#d97706',
     cachePrefix: 'pbn-dev-',
+    ownsLegacyCaches: false,
     excludedSubpaths: [],
     iconsDir: 'channels/dev/icons',
   },
@@ -64,6 +69,7 @@ function fillPlaceholders(source: string): string {
     .replaceAll(PLACEHOLDERS.buildId, BUILD_ID)
     .replaceAll(PLACEHOLDERS.cachePrefix, CHANNEL.cachePrefix)
     .replaceAll(PLACEHOLDERS.excludedSubpaths, JSON.stringify(CHANNEL.excludedSubpaths))
+    .replaceAll(PLACEHOLDERS.ownsLegacyCaches, String(CHANNEL.ownsLegacyCaches))
     .replaceAll(PLACEHOLDERS.appName, CHANNEL.appName)
     .replaceAll(PLACEHOLDERS.appShortName, CHANNEL.appShortName)
     .replaceAll(PLACEHOLDERS.themeColor, CHANNEL.themeColor);

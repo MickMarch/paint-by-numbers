@@ -27,7 +27,8 @@ export function FinishOverlay({ puzzle, name, onAdmire, onGallery }: FinishOverl
       <div className="finish-card">
         <h2 id="finish-title">Finished!</h2>
         <p>
-          You painted <strong>{name}</strong>: {puzzle.regionCount} areas in {puzzle.colorCount} colors.
+          {puzzle.kind === 'beads' ? 'You placed every bead in' : 'You painted'} <strong>{name}</strong>:{' '}
+          {puzzle.regionCount} {puzzle.kind === 'beads' ? 'beads' : 'areas'} in {puzzle.colorCount} colors.
         </p>
         <div className="finish-actions">
           <button type="button" className="button" onClick={onAdmire}>

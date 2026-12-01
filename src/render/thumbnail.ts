@@ -1,4 +1,5 @@
 import type { Puzzle } from '../engine/pipeline';
+import { renderBeadCanvas } from './beads';
 
 const RGBA_STRIDE = 4;
 const RGB_CHANNELS = 3;
@@ -6,12 +7,15 @@ const OPAQUE = 255;
 const THUMBNAIL_MIME = 'image/png';
 const PAPER_RGB = [244, 244, 247] as const;
 const OUTLINE_RGB = [188, 188, 196] as const;
+/** Bead grids are only a few dozen cells across, so Look thumbnails upscale them to this side. */
+const BEAD_THUMBNAIL_SIDE = 240;
 
 /**
  * Nearest-neighbor render at up to maxSide pixels. With filled omitted every region
  * shows its color; otherwise unfilled regions show as outlined blank paper.
  */
 export function renderPuzzleCanvas(puzzle: Puzzle, maxSide: number, filled?: Uint8Array): HTMLCanvasElement {
+  if (puzzle.kind === 'beads') return renderBeadCanvas(puzzle, maxSide, filled);
   const scale = Math.min(1, maxSide / Math.max(puzzle.width, puzzle.height));
   const width = Math.max(1, Math.round(puzzle.width * scale));
   const height = Math.max(1, Math.round(puzzle.height * scale));
@@ -58,7 +62,8 @@ export function renderPuzzleCanvas(puzzle: Puzzle, maxSide: number, filled?: Uin
 
 /** Flat-color render of a finished puzzle as a data URL. */
 export function renderPuzzleThumbnail(puzzle: Puzzle): string {
-  return renderPuzzleCanvas(puzzle, Math.max(puzzle.width, puzzle.height)).toDataURL(THUMBNAIL_MIME);
+  const side = puzzle.kind === 'beads' ? BEAD_THUMBNAIL_SIDE : Math.max(puzzle.width, puzzle.height);
+  return renderPuzzleCanvas(puzzle, side).toDataURL(THUMBNAIL_MIME);
 }
 
 export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {

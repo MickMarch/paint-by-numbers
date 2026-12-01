@@ -61,3 +61,16 @@ const CLOSED_FINGER_TOP = 11;
 
 export const PAN_CURSOR = handCursor(OPEN_FINGER_TOP, 'grab');
 export const PANNING_CURSOR = handCursor(CLOSED_FINGER_TOP, 'grabbing');
+
+/** Values for a view's data-cursor attribute, matched in styles.css. */
+export const CURSOR_PAINT = 'paint';
+export const CURSOR_PAN = 'pan';
+
+/** CSS custom properties that drive the paint and pan cursors of a board view. */
+export function boardCursorVariables(paintHex: string): Record<string, string> {
+  return {
+    '--paint-cursor': brushCursor(paintHex),
+    '--pan-cursor': PAN_CURSOR,
+    '--panning-cursor': PANNING_CURSOR,
+  };
+}

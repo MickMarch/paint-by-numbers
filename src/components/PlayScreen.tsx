@@ -4,8 +4,8 @@ import { paletteHex } from '../render/colorUtils';
 import type { LoadedProject, ProjectProgress } from '../storage/projects';
 import { Confetti, CONFETTI_LIFETIME_MS } from './Confetti';
 import { FinishOverlay } from './FinishOverlay';
+import { BoardView } from './BoardView';
 import { Palette } from './Palette';
-import { PuzzleView } from './PuzzleView';
 
 const PERCENT = 100;
 const NOTICE_MS = 2200;
@@ -30,7 +30,13 @@ function countUnfilled(filled: Uint8Array): number {
 
 export function PlayScreen({ project, onExit }: PlayScreenProps) {
   const { puzzle } = project.data;
-  const [progress, setProgress] = useState<ProjectProgress>(project.progress);
+  const [progress, setProgressState] = useState<ProjectProgress>(project.progress);
+  // Drag strokes place several beads between renders, so edits build on the latest value, not the render's.
+  const progressRef = useRef(project.progress);
+  const setProgress = (next: ProjectProgress) => {
+    progressRef.current = next;
+    setProgressState(next);
+  };
   const [peeking, setPeeking] = useState(false);
   const [hintRequest, setHintRequest] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
@@ -88,6 +94,8 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
   };
 
   const handleRegionTap = (region: number) => {
+    const progress = progressRef.current;
+    const { filled, selectedColor } = progress;
     if (filled[region] || selectedColor === null || puzzle.regionColor[region] !== selectedColor) return;
     const nextFilled = filled.slice();
     nextFilled[region] = 1;
@@ -108,7 +116,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
     }
   };
 
-  const handleSelect = (color: number) => setProgress({ ...progress, selectedColor: color });
+  const handleSelect = (color: number) => setProgress({ ...progressRef.current, selectedColor: color });
   const handleHintResult = (found: boolean) => {
     if (!found) showNotice(NO_HINT_NOTICE);
   };
@@ -147,7 +155,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
         </div>
       </header>
       <main className="stage">
-        <PuzzleView
+        <BoardView
           puzzle={puzzle}
           filled={filled}
           mode={peeking ? 'preview' : 'puzzle'}

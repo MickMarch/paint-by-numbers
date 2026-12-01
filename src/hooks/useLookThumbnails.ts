@@ -16,7 +16,7 @@ export function useLookThumbnails(
   settings: TuningSettings,
 ): Record<string, string> {
   const [thumbnails, setThumbnails] = useState<Record<string, string>>({});
-  const { colorCount, detailLevel, blurRadius } = settings;
+  const { kind, beadShortSide, colorCount, detailLevel, blurRadius } = settings;
 
   useEffect(() => {
     setThumbnails({});
@@ -27,7 +27,7 @@ export function useLookThumbnails(
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       for (const preset of LOOK_PRESETS) {
-        const tuning: TuningSettings = { colorCount, detailLevel, blurRadius, ...preset.look };
+        const tuning: TuningSettings = { kind, beadShortSide, colorCount, detailLevel, blurRadius, ...preset.look };
         try {
           const { puzzle } = await engine.build(source, resolvePuzzleOptions(source.width, source.height, tuning));
           if (cancelled) return;
@@ -42,7 +42,7 @@ export function useLookThumbnails(
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [engine, source, colorCount, detailLevel, blurRadius]);
+  }, [engine, source, kind, beadShortSide, colorCount, detailLevel, blurRadius]);
 
   return thumbnails;
 }

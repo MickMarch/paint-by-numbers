@@ -1,17 +1,17 @@
 import { distanceToRegionEdge, findLabelAnchors } from './anchors';
 import { boxBlur } from './blur';
-import { LAB_CHANNELS, labToRgb, rgbToLab } from './color';
+import { buildBeadPuzzle } from './beads';
+import { LAB_CHANNELS, rgbToLab } from './color';
 import type { PuzzleOptions } from './config';
 import { enhanceLab } from './enhance';
 import { kmeansLab } from './quantize';
+import { orderPalette } from './palette';
 import { labelComponents, mergeRegions } from './segment';
 import { vectorTransferables, vectorize, type VectorData } from './vectorize';
 
 const RGBA_STRIDE = 4;
-const RGB_CHANNELS = 3;
-const UNUSED_COLOR = 255;
 
-export interface Puzzle {
+interface PuzzleBase {
   width: number;
   height: number;
   /** Region id per pixel. */
@@ -28,9 +28,21 @@ export interface Puzzle {
   colorCount: number;
   /** Total pixel area per palette color. */
   colorArea: Int32Array;
+}
+
+/** Outlined regions. Older saved paintings have no `kind`. */
+export interface PaintPuzzle extends PuzzleBase {
+  kind?: 'paint';
   /** Shared smoothed borders and per-region rings for resolution-independent rendering. */
   vector: VectorData;
 }
+
+/** One region per grid cell; width and height count beads, one pixel per bead. */
+export interface BeadPuzzle extends PuzzleBase {
+  kind: 'beads';
+}
+
+export type Puzzle = PaintPuzzle | BeadPuzzle;
 
 export function buildPuzzle(
   rgba: Uint8ClampedArray,
@@ -38,6 +50,17 @@ export function buildPuzzle(
   height: number,
   options: PuzzleOptions,
 ): Puzzle {
+  return options.kind === 'beads'
+    ? buildBeadPuzzle(rgba, width, height, options)
+    : buildPaintPuzzle(rgba, width, height, options);
+}
+
+function buildPaintPuzzle(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  options: PuzzleOptions,
+): PaintPuzzle {
   const size = width * height;
   const blurred = boxBlur(rgba, width, height, options.blurRadius);
 
@@ -77,27 +100,9 @@ export function buildPuzzle(
     anchors = findLabelAnchors(components.labels, components.count, dist, width);
   }
 
-  // Drop unused colors and number the rest by coverage, most common first.
-  const k = options.colorCount;
-  const rawArea = new Int32Array(k);
+  const rawArea = new Int32Array(options.colorCount);
   for (let c = 0; c < components.count; c++) rawArea[components.color[c]] += components.area[c];
-  const order = Array.from({ length: k }, (_, i) => i)
-    .filter((i) => rawArea[i] > 0)
-    .sort((a, b) => rawArea[b] - rawArea[a]);
-  const remap = new Uint8Array(k).fill(UNUSED_COLOR);
-  order.forEach((raw, index) => (remap[raw] = index));
-
-  const colorCount = order.length;
-  const palette = new Uint8Array(colorCount * RGB_CHANNELS);
-  const colorArea = new Int32Array(colorCount);
-  order.forEach((raw, index) => {
-    const o = raw * LAB_CHANNELS;
-    const [r, g, b] = labToRgb(centers[o], centers[o + 1], centers[o + 2]);
-    palette[index * RGB_CHANNELS] = r;
-    palette[index * RGB_CHANNELS + 1] = g;
-    palette[index * RGB_CHANNELS + 2] = b;
-    colorArea[index] = rawArea[raw];
-  });
+  const { colorCount, palette, colorArea, remap } = orderPalette(centers, rawArea);
 
   const regionColor = new Uint8Array(components.count);
   for (let c = 0; c < components.count; c++) regionColor[c] = remap[components.color[c]];
@@ -105,6 +110,7 @@ export function buildPuzzle(
   const vector = vectorize(components.labels, width, height, components.count);
 
   return {
+    kind: 'paint',
     vector,
     width,
     height,
@@ -122,6 +128,7 @@ export function buildPuzzle(
 }
 
 export function puzzleTransferables(puzzle: Puzzle): ArrayBuffer[] {
+  const vectorBuffers = puzzle.kind === 'beads' ? [] : vectorTransferables(puzzle.vector);
   return [
     puzzle.labels.buffer,
     puzzle.regionColor.buffer,
@@ -131,6 +138,6 @@ export function puzzleTransferables(puzzle: Puzzle): ArrayBuffer[] {
     puzzle.anchorRadius.buffer,
     puzzle.palette.buffer,
     puzzle.colorArea.buffer,
-    ...vectorTransferables(puzzle.vector),
+    ...vectorBuffers,
   ] as ArrayBuffer[];
 }

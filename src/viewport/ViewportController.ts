@@ -25,6 +25,7 @@ export interface Point {
 
 type Gesture =
   | { kind: 'pan'; pointerId: number; start: Point; origin: Point; moved: boolean; tapEligible: boolean }
+  | { kind: 'stroke'; pointerId: number; start: Point; started: boolean }
   | { kind: 'pinch'; startDistance: number; startScale: number; anchor: Point }
   | null;
 
@@ -33,6 +34,17 @@ export interface ViewportCallbacks {
   onTap(imageX: number, imageY: number): void;
   /** Mouse hover position in image space, or null when the pointer leaves or a drag starts. */
   onHover(position: Point | null): void;
+  /**
+   * Asked when a primary press lands at an image point. Returning true turns a drag from
+   * there into a stroke (onStroke per move, starting at the press point) instead of a pan.
+   */
+  canStrokeAt?(imageX: number, imageY: number): boolean;
+  onStroke?(imageX: number, imageY: number, first: boolean): void;
+}
+
+export interface ViewportOptions {
+  /** Highest zoom, in screen px per content unit. */
+  maxScreenPxPerUnit?: number;
 }
 
 export const DRAGGING_ATTRIBUTE = 'data-dragging';
@@ -47,6 +59,8 @@ const WHEEL_DELTA_PAGE = 2;
  * Touch: one-finger drag pans, pinch zooms, tap selects.
  * Desktop: drag pans, wheel or trackpad pinch zooms at the cursor, click selects,
  * +/- zoom, 0 fits, arrow keys pan.
+ * When canStrokeAt accepts the press point, a one-pointer drag strokes instead of panning;
+ * a second finger arriving first still turns it into a pinch.
  */
 export class ViewportController {
   readonly transform: ViewTransform = { scale: 1, x: 0, y: 0 };
@@ -59,11 +73,14 @@ export class ViewportController {
   private gesture: Gesture = null;
   private flightFrame = 0;
   private readonly resizeObserver: ResizeObserver;
+  private readonly maxScreenPxPerUnit: number;
 
   constructor(
     private readonly element: HTMLElement,
     private readonly callbacks: ViewportCallbacks,
+    options: ViewportOptions = {},
   ) {
+    this.maxScreenPxPerUnit = options.maxScreenPxPerUnit ?? MAX_SCREEN_PX_PER_IMAGE_PX;
     element.addEventListener('pointerdown', this.handlePointerDown);
     element.addEventListener('pointermove', this.handlePointerMove);
     element.addEventListener('pointerup', this.handlePointerUp);
@@ -170,7 +187,7 @@ export class ViewportController {
   private clampScale(scale: number): number {
     const fit = this.fitScale();
     const min = fit * MIN_ZOOM_OF_FIT;
-    const max = Math.max(fit, MAX_SCREEN_PX_PER_IMAGE_PX);
+    const max = Math.max(fit, this.maxScreenPxPerUnit);
     return Math.min(max, Math.max(min, scale));
   }
 
@@ -224,7 +241,13 @@ export class ViewportController {
     this.element.focus({ preventScroll: true });
     this.pointers.set(event.pointerId, this.localPoint(event));
     if (this.pointers.size === 1) {
-      this.startPan(event.pointerId, event.button === PRIMARY_BUTTON);
+      const point = this.pointers.get(event.pointerId)!;
+      const image = this.screenToImage(point.x, point.y);
+      if (event.button === PRIMARY_BUTTON && this.callbacks.canStrokeAt?.(image.x, image.y)) {
+        this.gesture = { kind: 'stroke', pointerId: event.pointerId, start: { ...point }, started: false };
+      } else {
+        this.startPan(event.pointerId, event.button === PRIMARY_BUTTON);
+      }
     } else if (this.pointers.size === 2) {
       this.startPinch();
     }
@@ -257,6 +280,16 @@ export class ViewportController {
         this.transform.y = gesture.origin.y + dy;
         this.commit();
       }
+    } else if (gesture.kind === 'stroke' && gesture.pointerId === event.pointerId) {
+      const point = this.pointers.get(event.pointerId)!;
+      if (!gesture.started) {
+        if (Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) <= TAP_SLOP_PX) return;
+        gesture.started = true;
+        const start = this.screenToImage(gesture.start.x, gesture.start.y);
+        this.callbacks.onStroke?.(start.x, start.y, true);
+      }
+      const image = this.screenToImage(point.x, point.y);
+      this.callbacks.onStroke?.(image.x, image.y, false);
     } else if (gesture.kind === 'pinch' && this.pointers.size >= 2) {
       this.setDragging(true);
       const [a, b] = [...this.pointers.values()];
@@ -273,10 +306,10 @@ export class ViewportController {
   private readonly handlePointerUp = (event: PointerEvent): void => {
     const gesture = this.gesture;
     const isTap =
-      gesture?.kind === 'pan' &&
+      gesture !== null &&
+      gesture.kind !== 'pinch' &&
       gesture.pointerId === event.pointerId &&
-      gesture.tapEligible &&
-      !gesture.moved;
+      (gesture.kind === 'pan' ? gesture.tapEligible && !gesture.moved : !gesture.started);
     const point = this.pointers.get(event.pointerId);
     this.releasePointer(event.pointerId);
     if (!point) return;

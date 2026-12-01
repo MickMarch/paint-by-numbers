@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
-import type { Puzzle } from '../engine/pipeline';
+import type { PaintPuzzle } from '../engine/pipeline';
 import { paletteHex } from '../render/colorUtils';
-import { PAN_CURSOR, PANNING_CURSOR, brushCursor } from '../render/cursors';
-import { OUTLINE_COLOR, renderUnderlay, type DisplayState, type ViewMode } from '../render/raster';
+import { CURSOR_PAINT, CURSOR_PAN, boardCursorVariables } from '../render/cursors';
+import { OUTLINE_COLOR, renderUnderlay, type DisplayState } from '../render/raster';
 import { VectorScene } from '../render/vectorScene';
 import { ViewportController, type Point } from '../viewport/ViewportController';
+import type { BoardViewProps } from './boardViewProps';
 
 /** Border width scales gently with zoom, clamped to a readable screen range. */
 const BORDER_IMAGE_PX = 0.12;
@@ -21,8 +22,6 @@ const HINT_COLOR = '#4f46e5';
 const HINT_MIN_ALPHA = 0.35;
 const NO_REGION = -1;
 
-const CURSOR_PAINT = 'paint';
-const CURSOR_PAN = 'pan';
 const DEFAULT_BRUSH_HEX = '#4f46e5';
 
 const BACKDROP_COLOR = '#ececf0';
@@ -33,21 +32,8 @@ const MIN_LABEL_SCREEN_RADIUS_PX = 6;
 const LABEL_FONT_TO_RADIUS = 1.1;
 const MAX_LABEL_FONT_PX = 28;
 
-interface PuzzleViewProps {
-  puzzle: Puzzle;
-  filled: Uint8Array;
-  mode: ViewMode;
-  highlightColor: number | null;
-  original: HTMLCanvasElement | null;
-  onRegionTap(region: number): void;
-  /** Incrementing this asks the view to locate an unpainted area of highlightColor. */
-  hintRequest?: number;
-  onHintResult?(found: boolean): void;
-  /** Incrementing this zooms out to show the whole picture. */
-  fitRequest?: number;
-}
-
-export function PuzzleView(props: PuzzleViewProps) {
+/** Vector region board for paint by numbers. */
+export function PuzzleView(props: BoardViewProps<PaintPuzzle>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const underlayRef = useRef<HTMLCanvasElement>(document.createElement('canvas'));
@@ -251,11 +237,7 @@ export function PuzzleView(props: PuzzleViewProps) {
   const cursorStyle = useMemo(() => {
     const { puzzle, highlightColor } = props;
     const paintHex = highlightColor === null ? DEFAULT_BRUSH_HEX : paletteHex(puzzle.palette, highlightColor);
-    return {
-      '--paint-cursor': brushCursor(paintHex),
-      '--pan-cursor': PAN_CURSOR,
-      '--panning-cursor': PANNING_CURSOR,
-    } as CSSProperties;
+    return boardCursorVariables(paintHex) as CSSProperties;
   }, [props.puzzle, props.highlightColor]);
 
   return (

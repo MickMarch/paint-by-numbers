@@ -34,11 +34,36 @@ export const KMEANS_SEED = 0x2f6b1d3a;
 
 export const PIXELS_PER_MEGAPIXEL = 1_000_000;
 
+/** Paint fills outlined regions; beads fill a square grid one cell at a time. */
+export type PuzzleKind = 'paint' | 'beads';
+export const DEFAULT_PUZZLE_KIND: PuzzleKind = 'paint';
+
+/** Absorbs float error so an exact fit is not cropped by a whole bead. */
+const GRID_ROUNDING_EPSILON = 1e-6;
+
+/** Standard square pegboard edge, in beads. */
+export const BEAD_BOARD_SIZE = 29;
+/** Selectable sizes for the shorter side of the picture, in whole boards. */
+export const BEAD_BOARD_COUNTS = [1, 2, 3, 4] as const;
+export const DEFAULT_BEAD_SHORT_SIDE = BEAD_BOARD_SIZE * 2;
+
+/** Grid cell counts drawn from the photo; the longer side is cropped by under one bead. */
+export function beadGridSize(width: number, height: number, shortSide: number): { columns: number; rows: number } {
+  const cellSize = Math.min(width, height) / shortSide;
+  return {
+    columns: Math.max(1, Math.floor(width / cellSize + GRID_ROUNDING_EPSILON)),
+    rows: Math.max(1, Math.floor(height / cellSize + GRID_ROUNDING_EPSILON)),
+  };
+}
+
 export interface PuzzleOptions extends EnhanceOptions {
+  kind: PuzzleKind;
   colorCount: number;
   minArea: number;
   minRadius: number;
   blurRadius: number;
+  /** Beads along the shorter side of the picture. */
+  beadShortSide: number;
 }
 
 /** Photo correction applied before colors are chosen. */
@@ -51,6 +76,9 @@ export interface LookSettings {
 }
 
 export interface TuningSettings extends LookSettings {
+  /** Missing on paintings saved before bead mode existed. */
+  kind?: PuzzleKind;
+  beadShortSide?: number;
   colorCount: number;
   detailLevel: number;
   blurRadius: number;
@@ -92,6 +120,8 @@ export function resolvePuzzleOptions(width: number, height: number, settings: Tu
   const megapixels = (width * height) / PIXELS_PER_MEGAPIXEL;
   const levelIndex = Math.min(Math.max(settings.detailLevel, 1), DETAIL_MIN_AREA_PER_MEGAPIXEL.length) - 1;
   return {
+    kind: settings.kind ?? DEFAULT_PUZZLE_KIND,
+    beadShortSide: settings.beadShortSide ?? DEFAULT_BEAD_SHORT_SIDE,
     colorCount: settings.colorCount,
     minArea: Math.max(1, Math.round(DETAIL_MIN_AREA_PER_MEGAPIXEL[levelIndex] * megapixels)),
     minRadius: MIN_REGION_RADIUS_PX * Math.sqrt(megapixels),

@@ -4,8 +4,10 @@ import { GalleryScreen } from './components/GalleryScreen';
 import { PlayScreen } from './components/PlayScreen';
 import { PuzzleEngine } from './engine/client';
 import {
+  DEFAULT_BEAD_SHORT_SIDE,
   DEFAULT_BLUR_RADIUS,
   DEFAULT_DIFFICULTY,
+  DEFAULT_PUZZLE_KIND,
   DEFAULT_LOOK_PRESET,
   DEFAULT_WORKING_RESOLUTION,
   type TuningSettings,
@@ -29,6 +31,8 @@ const THUMBNAIL_MAX_SIDE = 180;
 const IMAGE_MIME_PREFIX = 'image/';
 
 const DEFAULT_SETTINGS: TuningSettings = {
+  kind: DEFAULT_PUZZLE_KIND,
+  beadShortSide: DEFAULT_BEAD_SHORT_SIDE,
   colorCount: DEFAULT_DIFFICULTY.colorCount,
   detailLevel: DEFAULT_DIFFICULTY.detailLevel,
   blurRadius: DEFAULT_BLUR_RADIUS,

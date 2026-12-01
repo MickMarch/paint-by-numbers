@@ -1,4 +1,4 @@
-import type { Puzzle } from '../engine/pipeline';
+import type { PaintPuzzle } from '../engine/pipeline';
 import { RING_END, type VectorData } from '../engine/vectorize';
 import { regionDisplayRgb, type DisplayState } from './raster';
 
@@ -50,7 +50,7 @@ function rgbKey(rgb: number[]): string {
 export class VectorScene {
   private readonly regionPaths: Path2D[];
 
-  constructor(private readonly puzzle: Puzzle) {
+  constructor(private readonly puzzle: PaintPuzzle) {
     const data = puzzle.vector;
     this.regionPaths = new Array(puzzle.regionCount);
     for (let region = 0; region < puzzle.regionCount; region++) {

@@ -1,4 +1,4 @@
-import { DEFAULT_MATERIAL, type GridMaterial } from '../engine/materials';
+import { materialInfo, type GridMaterial } from '../engine/materials';
 import type { BeadPuzzle } from '../engine/pipeline';
 import type { ViewTransform } from '../viewport/ViewportController';
 import { BOARD_STYLES, drawPiece, rgbString, type BoardStyle, type Rgb } from './pieces';
@@ -189,7 +189,7 @@ export function renderBeadCanvas(puzzle: BeadPuzzle, maxSide: number, filled?: U
   drawBeadBoard(
     ctx,
     puzzle,
-    new BeadSprites(puzzle.palette, puzzle.colorCount, puzzle.material ?? DEFAULT_MATERIAL),
+    new BeadSprites(puzzle.palette, puzzle.colorCount, materialInfo(puzzle.material).id),
     state,
     { scale: cellPx, x: 0, y: 0 },
     canvas.width,

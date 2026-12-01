@@ -18,7 +18,7 @@ import {
   type TuningSettings,
 } from '../engine/config';
 import type { SourceImage } from '../engine/image';
-import { DEFAULT_MATERIAL, MATERIALS, materialInfo, type GridMaterial } from '../engine/materials';
+import { MATERIALS, materialInfo, type GridMaterial } from '../engine/materials';
 import type { Puzzle } from '../engine/pipeline';
 import { useLookThumbnails } from '../hooks/useLookThumbnails';
 import { usePuzzleBuild } from '../hooks/usePuzzleBuild';
@@ -81,8 +81,8 @@ export function DesignScreen(props: DesignScreenProps) {
   const [comparing, setComparing] = useState(false);
 
   const kind = settings.kind ?? DEFAULT_PUZZLE_KIND;
-  const material = settings.material ?? DEFAULT_MATERIAL;
-  const info = materialInfo(material);
+  const info = materialInfo(settings.material);
+  const material = info.id;
   // A size picked for another material may not be offered for this one.
   const beadShortSide = info.shortSides.includes(settings.beadShortSide ?? NaN)
     ? (settings.beadShortSide as number)

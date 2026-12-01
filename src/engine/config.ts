@@ -121,7 +121,7 @@ export function resolvePuzzleOptions(width: number, height: number, settings: Tu
   return {
     kind: settings.kind ?? DEFAULT_PUZZLE_KIND,
     beadShortSide: settings.beadShortSide ?? DEFAULT_BEAD_SHORT_SIDE,
-    material: settings.material ?? DEFAULT_MATERIAL,
+    material: materialInfo(settings.material).id,
     colorCount: settings.colorCount,
     minArea: Math.max(1, Math.round(DETAIL_MIN_AREA_PER_MEGAPIXEL[levelIndex] * megapixels)),
     minRadius: MIN_REGION_RADIUS_PX * Math.sqrt(megapixels),

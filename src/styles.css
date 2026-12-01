@@ -357,46 +357,6 @@ body,
     inset 0.04em 0.04em 0.03em rgb(255 255 255 / 0.5);
 }
 
-.piece.piece-crochet {
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-
-.piece.piece-crochet::before,
-.piece.piece-crochet::after {
-  content: '';
-  position: absolute;
-  top: 2%;
-  width: 40%;
-  height: 96%;
-  border-radius: 50%;
-  background:
-    repeating-linear-gradient(
-      var(--ply-angle),
-      rgb(0 0 0 / 0.2) 0 0.05em,
-      transparent 0.05em 0.17em
-    ),
-    radial-gradient(
-      circle at 35% 30%,
-      color-mix(in srgb, var(--swatch) 75%, #ffffff),
-      color-mix(in srgb, var(--swatch) 65%, #000000)
-    );
-  filter: drop-shadow(0.03em 0.05em 0.04em rgb(0 0 0 / 0.3));
-}
-
-.piece.piece-crochet::before {
-  --ply-angle: 60deg;
-  left: 8%;
-  transform: rotate(-22deg);
-}
-
-.piece.piece-crochet::after {
-  --ply-angle: 120deg;
-  right: 8%;
-  transform: rotate(22deg);
-}
-
 /* Labels sit above the pieces' pseudo-element shading. */
 .swatch-label,
 .swatch-check {

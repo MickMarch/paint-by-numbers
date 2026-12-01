@@ -97,9 +97,10 @@ function drawPearl(ctx: CanvasRenderingContext2D, rgb: Rgb, size: number): void 
 
 /** Short plastic tube seen from above: a ring with a hole showing the board. */
 const FUSE = {
-  outerOfSprite: 0.44,
+  /** Neighbors touch on the pegboard, as real fuse beads do. */
+  outerOfSprite: 0.5,
   holeOfOuter: 0.36,
-  shadow: { alpha: 0.35, blur: 0.12, offsetX: 0.05, offsetY: 0.1 },
+  shadow: { alpha: 0.3, blur: 0.06, offsetX: 0.02, offsetY: 0.04 },
   lightMix: 0.35,
   shadeMix: 0.35,
   rimWidthOfOuter: 0.09,
@@ -194,70 +195,10 @@ function drawBrick(ctx: CanvasRenderingContext2D, rgb: Rgb, size: number): void 
   ctx.stroke();
 }
 
-/** Crochet stitch: two yarn loops leaning apart in a V, with twisted plies. */
-const STITCH = {
-  loopCenterX: 0.3,
-  loopCenterY: 0.5,
-  loopRadiusX: 0.2,
-  loopRadiusY: 0.5,
-  loopLean: 0.32,
-  shadow: { alpha: 0.3, blur: 0.08, offsetX: 0.03, offsetY: 0.05 },
-  lightMix: 0.25,
-  shadeMix: 0.35,
-  plyCount: 5,
-  plyWidthOfSprite: 0.035,
-  plyAlpha: 0.22,
-  plySlope: 1.4,
-} as const;
-
-function drawStitch(ctx: CanvasRenderingContext2D, rgb: Rgb, size: number): void {
-  for (const side of [-1, 1]) {
-    const centerX = size * (HALF + side * (HALF - STITCH.loopCenterX));
-    const centerY = size * STITCH.loopCenterY;
-    const radiusX = size * STITCH.loopRadiusX;
-    const radiusY = size * STITCH.loopRadiusY;
-    const lean = side * STITCH.loopLean;
-
-    const body = ctx.createRadialGradient(
-      centerX - radiusX * HALF,
-      centerY - radiusY * HALF,
-      0,
-      centerX,
-      centerY,
-      radiusY,
-    );
-    body.addColorStop(0, mix(rgb, WHITE, STITCH.lightMix));
-    body.addColorStop(1, mix(rgb, BLACK, STITCH.shadeMix));
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(centerX, centerY, radiusX, radiusY, lean, 0, FULL_TURN);
-    ctx.fillStyle = body;
-    setDropShadow(ctx, size, STITCH.shadow);
-    ctx.fill();
-    clearShadow(ctx);
-    ctx.clip();
-
-    // Diagonal plies give the yarn its twisted look.
-    ctx.lineWidth = size * STITCH.plyWidthOfSprite;
-    ctx.strokeStyle = `rgb(0 0 0 / ${STITCH.plyAlpha})`;
-    const step = (radiusY * 2) / STITCH.plyCount;
-    for (let ply = 0; ply <= STITCH.plyCount; ply++) {
-      const y = centerY - radiusY + ply * step;
-      ctx.beginPath();
-      ctx.moveTo(centerX - radiusX * 2, y - side * radiusX * STITCH.plySlope);
-      ctx.lineTo(centerX + radiusX * 2, y + side * radiusX * STITCH.plySlope);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-}
-
 const DRAWERS: Record<GridMaterial, (ctx: CanvasRenderingContext2D, rgb: Rgb, size: number) => void> = {
   pearl: drawPearl,
   fuse: drawFuse,
   brick: drawBrick,
-  crochet: drawStitch,
 };
 
 export function drawPiece(ctx: CanvasRenderingContext2D, material: GridMaterial, rgb: Rgb, size: number): void {
@@ -267,8 +208,8 @@ export function drawPiece(ctx: CanvasRenderingContext2D, material: GridMaterial,
 /** How the board looks under and between pieces. */
 export interface BoardStyle {
   color: string;
-  /** What marks an empty spot: a peg, a baseplate stud, or nothing. */
-  emptySpot: 'peg' | 'stud' | 'none';
+  /** What marks an empty spot: a peg or a baseplate stud. */
+  emptySpot: 'peg' | 'stud';
   /** Baseplate color for stud boards. */
   studRgb?: Rgb;
 }
@@ -277,5 +218,4 @@ export const BOARD_STYLES: Record<GridMaterial, BoardStyle> = {
   pearl: { color: '#fbfbfd', emptySpot: 'peg' },
   fuse: { color: '#f4f4f7', emptySpot: 'peg' },
   brick: { color: '#c3c7ce', emptySpot: 'stud', studRgb: [200, 204, 211] },
-  crochet: { color: '#f3eee4', emptySpot: 'none' },
 };

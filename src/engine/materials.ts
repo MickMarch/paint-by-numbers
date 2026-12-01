@@ -1,5 +1,5 @@
 /** What each grid cell is made of. Affects rendering and sizing, not the colors chosen. */
-export type GridMaterial = 'pearl' | 'fuse' | 'brick' | 'crochet';
+export type GridMaterial = 'pearl' | 'fuse' | 'brick';
 
 export interface MaterialInfo {
   id: GridMaterial;
@@ -16,8 +16,6 @@ export interface MaterialInfo {
 const PEGBOARD = 29;
 const BASEPLATE = 32;
 const SMALL_BASEPLATE = 16;
-/** Crochet sizes step in rows of this many stitches. */
-const STITCH_STEP = 15;
 
 export const MATERIALS: readonly MaterialInfo[] = [
   {
@@ -44,18 +42,11 @@ export const MATERIALS: readonly MaterialInfo[] = [
     defaultShortSide: BASEPLATE,
     sizeNote: `1x1 bricks along the shorter side. A standard baseplate is ${BASEPLATE} studs.`,
   },
-  {
-    id: 'crochet',
-    label: 'Crochet',
-    unit: 'stitches',
-    shortSides: [STITCH_STEP * 2, STITCH_STEP * 3, STITCH_STEP * 4, STITCH_STEP * 6],
-    defaultShortSide: STITCH_STEP * 3,
-    sizeNote: 'Stitches along the shorter side, one square per stitch.',
-  },
 ];
 
 export const DEFAULT_MATERIAL: GridMaterial = 'pearl';
 
-export function materialInfo(material: GridMaterial | undefined): MaterialInfo {
+/** Unknown or retired materials (an early crochet test) fall back to pearls. */
+export function materialInfo(material: string | undefined): MaterialInfo {
   return MATERIALS.find((info) => info.id === material) ?? MATERIALS[0];
 }

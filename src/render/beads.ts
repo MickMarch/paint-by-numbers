@@ -6,10 +6,15 @@ const RGB_CHANNELS = 3;
 const HALF = 0.5;
 const FULL_TURN = Math.PI * 2;
 
-/** Sprites are drawn once per color at this size and scaled onto the board. */
-const SPRITE_PX = 96;
-/** Below this on-screen cell size beads are drawn as flat squares; the shading is invisible anyway. */
-const MIN_SHADED_CELL_PX = 6;
+/**
+ * Device-pixel sizes each bead is rendered at, on first use. The board draws the smallest
+ * one at least as large as a cell, so beads stay shaded and sharp at every zoom level.
+ */
+const SPRITE_SIZES_PX = [4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 320] as const;
+/** Pegs are left out once they would be smaller than a device pixel or so. */
+const MIN_PEG_CELL_PX = 5;
+/** Thumbnails render at least this many px per bead, then display scaled down with smoothing. */
+const MIN_THUMBNAIL_CELL_PX = 8;
 
 export const BOARD_COLOR = '#fbfbfd';
 const PEG_COLOR = '#cfcfd8';
@@ -61,9 +66,9 @@ function paletteRgb(palette: Uint8Array, color: number): Rgb {
   return [palette[o], palette[o + 1], palette[o + 2]];
 }
 
-function drawPearl(ctx: CanvasRenderingContext2D, rgb: Rgb): void {
-  const center = SPRITE_PX * HALF;
-  const radius = SPRITE_PX * PEARL.radiusOfSprite;
+function drawPearl(ctx: CanvasRenderingContext2D, rgb: Rgb, size: number): void {
+  const center = size * HALF;
+  const radius = size * PEARL.radiusOfSprite;
 
   const lightX = center + radius * PEARL.lightOffset;
   const lightY = center + radius * PEARL.lightOffset;
@@ -107,27 +112,37 @@ function drawPearl(ctx: CanvasRenderingContext2D, rgb: Rgb): void {
   ctx.fill();
 }
 
-/** Pre-rendered shaded bead per palette color, plus flat and highlight colors. */
+function spriteSizeIndex(devicePx: number): number {
+  const index = SPRITE_SIZES_PX.findIndex((size) => size >= devicePx);
+  return index === -1 ? SPRITE_SIZES_PX.length - 1 : index;
+}
+
+/** Shaded beads per palette color at several sizes, rendered lazily, plus highlight colors. */
 export class BeadSprites {
-  readonly sprites: HTMLCanvasElement[];
-  readonly flatColors: string[];
   readonly highlightColors: string[];
+  private readonly colors: Rgb[];
+  private readonly cache = new Map<number, HTMLCanvasElement>();
 
   constructor(palette: Uint8Array, colorCount: number) {
-    this.sprites = [];
-    this.flatColors = [];
-    this.highlightColors = [];
-    for (let color = 0; color < colorCount; color++) {
-      const rgb = paletteRgb(palette, color);
-      const sprite = document.createElement('canvas');
-      sprite.width = SPRITE_PX;
-      sprite.height = SPRITE_PX;
+    this.colors = Array.from({ length: colorCount }, (_, color) => paletteRgb(palette, color));
+    this.highlightColors = this.colors.map((rgb) => mix(rgb, WHITE, HIGHLIGHT_MIX_TO_WHITE));
+  }
+
+  /** Bead sprite for a color, sized for a cell of the given device-pixel width. */
+  get(color: number, devicePx: number): HTMLCanvasElement {
+    const sizeIndex = spriteSizeIndex(devicePx);
+    const key = color * SPRITE_SIZES_PX.length + sizeIndex;
+    let sprite = this.cache.get(key);
+    if (!sprite) {
+      const size = SPRITE_SIZES_PX[sizeIndex];
+      sprite = document.createElement('canvas');
+      sprite.width = size;
+      sprite.height = size;
       const ctx = sprite.getContext('2d');
-      if (ctx) drawPearl(ctx, rgb);
-      this.sprites.push(sprite);
-      this.flatColors.push(rgbString(rgb));
-      this.highlightColors.push(mix(rgb, WHITE, HIGHLIGHT_MIX_TO_WHITE));
+      if (ctx) drawPearl(ctx, this.colors[color], size);
+      this.cache.set(key, sprite);
     }
+    return sprite;
   }
 }
 
@@ -143,6 +158,8 @@ export function drawBeadBoard(
   transform: ViewTransform,
   viewWidth: number,
   viewHeight: number,
+  /** Device pixels per CSS pixel of the target canvas, used to pick sprite sizes. */
+  pixelRatio = 1,
   /** Shows every unplaced bead as a faded square of its color, so thumbnails stay recognizable. */
   ghostUnplaced = false,
 ): void {
@@ -157,7 +174,10 @@ export function drawBeadBoard(
   ctx.fillStyle = BOARD_COLOR;
   ctx.fillRect(transform.x, transform.y, columns * cellPx, rows * cellPx);
 
-  const shaded = cellPx >= MIN_SHADED_CELL_PX;
+  const cellDevicePx = cellPx * pixelRatio;
+  const showPegs = cellDevicePx >= MIN_PEG_CELL_PX;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   const showAll = state.mode !== 'puzzle';
   const pegRadius = cellPx * PEG_RADIUS_OF_CELL;
   const inset = cellPx * HIGHLIGHT_INSET_OF_CELL;
@@ -171,12 +191,7 @@ export function drawBeadBoard(
       const color = regionColor[cell];
       const x = transform.x + column * cellPx;
       if (showAll || state.filled[cell]) {
-        if (shaded) {
-          ctx.drawImage(sprites.sprites[color], x, y, cellPx, cellPx);
-        } else {
-          ctx.fillStyle = sprites.flatColors[color];
-          ctx.fillRect(x, y, cellPx, cellPx);
-        }
+        ctx.drawImage(sprites.get(color, cellDevicePx), x, y, cellPx, cellPx);
         continue;
       }
       if (ghostUnplaced || color === state.highlightColor) {
@@ -184,7 +199,7 @@ export function drawBeadBoard(
         ctx.fillRect(x + inset, y + inset, cellPx - inset * 2, cellPx - inset * 2);
       }
       // Numbers take the peg's place once cells are large enough to show them.
-      if (shaded && !showLabels) {
+      if (showPegs && !showLabels) {
         ctx.fillStyle = PEG_COLOR;
         ctx.beginPath();
         ctx.arc(x + cellPx * HALF, y + cellPx * HALF, pegRadius, 0, FULL_TURN);
@@ -208,7 +223,7 @@ export function drawBeadBoard(
 
 /** Whole board at a fixed size, for gallery and Look thumbnails. */
 export function renderBeadCanvas(puzzle: BeadPuzzle, maxSide: number, filled?: Uint8Array): HTMLCanvasElement {
-  const cellPx = Math.max(1, Math.floor(maxSide / Math.max(puzzle.width, puzzle.height)));
+  const cellPx = Math.max(MIN_THUMBNAIL_CELL_PX, Math.floor(maxSide / Math.max(puzzle.width, puzzle.height)));
   const canvas = document.createElement('canvas');
   canvas.width = puzzle.width * cellPx;
   canvas.height = puzzle.height * cellPx;
@@ -227,6 +242,7 @@ export function renderBeadCanvas(puzzle: BeadPuzzle, maxSide: number, filled?: U
     { scale: cellPx, x: 0, y: 0 },
     canvas.width,
     canvas.height,
+    1,
     true,
   );
   return canvas;

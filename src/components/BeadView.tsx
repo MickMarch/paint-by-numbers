@@ -109,7 +109,7 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
       return;
     }
     ctx.imageSmoothingEnabled = true;
-    drawBeadBoard(ctx, puzzle, spritesRef.current, { filled, mode, highlightColor }, t, viewWidth, viewHeight);
+    drawBeadBoard(ctx, puzzle, spritesRef.current, { filled, mode, highlightColor }, t, viewWidth, viewHeight, dpr);
 
     const hint = hintRef.current;
     const elapsed = performance.now() - hint.startedAt;

@@ -285,6 +285,56 @@ body,
   color: var(--muted);
 }
 
+/* A shaded bead drawn in CSS from --swatch, matching the board's pearl sprites. */
+.pearl-piece {
+  position: relative;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 31% 31%,
+    color-mix(in srgb, var(--swatch) 50%, #ffffff) 0,
+    var(--swatch) 45%,
+    color-mix(in srgb, var(--swatch) 50%, #000000) 100%
+  );
+  box-shadow: 0.06em 0.14em 0.22em rgb(0 0 0 / 0.4);
+}
+
+.pearl-piece::after {
+  content: '';
+  position: absolute;
+  left: 18%;
+  top: 14%;
+  width: 34%;
+  height: 22%;
+  border-radius: 50%;
+  background: radial-gradient(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0) 70%);
+  transform: rotate(-35deg);
+  pointer-events: none;
+}
+
+/* Horizontal swipes scroll the palette; upward drags pick up a bead. */
+.palette.is-beads .swatch {
+  touch-action: pan-x;
+}
+
+.palette.is-beads .swatch-dot {
+  font-size: 13px;
+  text-shadow: 0 0 2px color-mix(in srgb, var(--swatch) 70%, transparent);
+}
+
+.drag-piece {
+  position: fixed;
+  z-index: 20;
+  translate: -50% -50%;
+  pointer-events: none;
+  font-size: 16px;
+}
+
+.fast-toggle[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
 /* Screens */
 
 .welcome {
@@ -720,6 +770,11 @@ body,
   animation-name: confetti-fall;
   animation-timing-function: cubic-bezier(0.3, 0.6, 0.6, 1);
   animation-fill-mode: forwards;
+}
+
+.confetti.is-pearls span {
+  border-radius: 50%;
+  box-shadow: 0.06em 0.14em 0.22em rgb(0 0 0 / 0.4);
 }
 
 @keyframes confetti-fall {

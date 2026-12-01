@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, type CSSProperties } from 'react';
 import type { BeadPuzzle } from '../engine/pipeline';
 import { BeadSprites, drawBeadBoard } from '../render/beads';
 import { paletteHex } from '../render/colorUtils';
 import { CURSOR_PAINT, CURSOR_PAN, boardCursorVariables } from '../render/cursors';
 import { ViewportController, type Point } from '../viewport/ViewportController';
-import type { BoardViewProps } from './boardViewProps';
+import { NO_REGION, type BoardViewProps } from './boardViewProps';
 
 /** Beads may be zoomed far larger than paint pixels, since one unit is a whole bead. */
 const MAX_SCREEN_PX_PER_BEAD = 96;
@@ -18,7 +18,9 @@ const HINT_TARGET_CELL_PX = 44;
 const HINT_STROKE_SCREEN_PX = 4;
 const HINT_COLOR = '#4f46e5';
 const HINT_MIN_ALPHA = 0.35;
-const NO_CELL = -1;
+const NO_CELL = NO_REGION;
+const DROP_TARGET_COLOR = '#4f46e5';
+const DROP_TARGET_STROKE_PX = 3;
 
 /** Bead grid board: tap a bead spot, or drag from a matching spot to place several. */
 export function BeadView(props: BoardViewProps<BeadPuzzle>) {
@@ -32,6 +34,7 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
   /** A stroke only places its starting color, even if finishing that color auto-selects the next one. */
   const strokeColorRef = useRef(NO_CELL);
   const hintRef = useRef({ cell: NO_CELL, startedAt: 0 });
+  const dropTargetRef = useRef(NO_CELL);
   propsRef.current = props;
 
   const sprites = useMemo(() => new BeadSprites(props.puzzle.palette, props.puzzle.colorCount), [props.puzzle]);
@@ -122,7 +125,38 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
       ctx.globalAlpha = 1;
       scheduleDraw();
     }
+
+    const dropTarget = dropTargetRef.current;
+    if (dropTarget !== NO_CELL) {
+      ctx.lineWidth = DROP_TARGET_STROKE_PX;
+      ctx.strokeStyle = DROP_TARGET_COLOR;
+      const x = t.x + (dropTarget % puzzle.width) * t.scale;
+      const y = t.y + Math.floor(dropTarget / puzzle.width) * t.scale;
+      ctx.strokeRect(x, y, t.scale, t.scale);
+    }
   };
+
+  useImperativeHandle(
+    props.handleRef,
+    () => ({
+      regionAtClient: (clientX, clientY) => {
+        const container = containerRef.current;
+        const controller = controllerRef.current;
+        if (!container || !controller) return NO_CELL;
+        const rect = container.getBoundingClientRect();
+        if (clientX < rect.left || clientY < rect.top || clientX > rect.right || clientY > rect.bottom) return NO_CELL;
+        const image = controller.screenToImage(clientX - rect.left, clientY - rect.top);
+        return cellAt(image.x, image.y);
+      },
+      cellScreenSize: () => controllerRef.current?.transform.scale ?? 0,
+      setDropTarget: (cell) => {
+        if (cell === dropTargetRef.current) return;
+        dropTargetRef.current = cell;
+        scheduleDraw();
+      },
+    }),
+    [],
+  );
 
   const scheduleDraw = () => {
     if (!frameRef.current) frameRef.current = requestAnimationFrame(draw);
@@ -143,7 +177,7 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
           hoverRef.current = position;
           updateCursor();
         },
-        canStrokeAt: (imageX, imageY) => isPlaceable(cellAt(imageX, imageY)),
+        canStrokeAt: (imageX, imageY) => Boolean(propsRef.current.fastPlacement) && isPlaceable(cellAt(imageX, imageY)),
         onStroke: (imageX, imageY, first) => {
           const cell = cellAt(imageX, imageY);
           if (cell === NO_CELL) return;

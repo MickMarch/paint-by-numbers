@@ -4,7 +4,11 @@ import { PREFERENCE_PREFIX } from '../channel';
 const KEYS = {
   lastBackupAt: `${PREFERENCE_PREFIX}lastBackupAt`,
   installHintDismissedAt: `${PREFERENCE_PREFIX}installHintDismissedAt`,
+  fastPlacement: `${PREFERENCE_PREFIX}fastPlacement`,
 } as const;
+
+const ENABLED = 1;
+const DISABLED = 0;
 
 function readNumber(key: string): number | null {
   try {
@@ -29,4 +33,6 @@ export const preferences = {
   markBackedUp: () => writeNumber(KEYS.lastBackupAt, Date.now()),
   installHintDismissedAt: () => readNumber(KEYS.installHintDismissedAt),
   dismissInstallHint: () => writeNumber(KEYS.installHintDismissedAt, Date.now()),
+  fastPlacement: () => readNumber(KEYS.fastPlacement) === ENABLED,
+  setFastPlacement: (enabled: boolean) => writeNumber(KEYS.fastPlacement, enabled ? ENABLED : DISABLED),
 };

@@ -23,7 +23,7 @@ export function FinishOverlay({ puzzle, name, onAdmire, onGallery }: FinishOverl
 
   return (
     <div className="finish-overlay" role="dialog" aria-modal="true" aria-labelledby="finish-title">
-      <Confetti colors={colors} count={count} />
+      <Confetti colors={colors} count={count} variant={puzzle.kind === 'beads' ? 'pearls' : 'paper'} />
       <div className="finish-card">
         <h2 id="finish-title">Finished!</h2>
         <p>

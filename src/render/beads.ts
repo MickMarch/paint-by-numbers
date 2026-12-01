@@ -23,9 +23,12 @@ const LABEL_FONT_OF_CELL = 0.42;
 
 /** Pearl geometry and light, as fractions of the sprite or bead radius. */
 const PEARL = {
-  radiusOfSprite: 0.45,
-  shadowOffset: 0.06,
-  shadowAlpha: 0.28,
+  /** Leaves room inside the cell for the drop shadow, cast down and right away from the light. */
+  radiusOfSprite: 0.41,
+  shadowAlpha: 0.4,
+  shadowBlur: 0.16,
+  shadowOffsetX: 0.06,
+  shadowOffsetY: 0.12,
   lightOffset: -0.38,
   lightInnerRadius: 0.08,
   lightOuterRadius: 1.45,
@@ -62,20 +65,6 @@ function drawPearl(ctx: CanvasRenderingContext2D, rgb: Rgb): void {
   const center = SPRITE_PX * HALF;
   const radius = SPRITE_PX * PEARL.radiusOfSprite;
 
-  const shadowCenter = center + radius * PEARL.shadowOffset;
-  const shadow = ctx.createRadialGradient(
-    shadowCenter,
-    shadowCenter + radius * PEARL.shadowOffset,
-    radius * HALF,
-    shadowCenter,
-    shadowCenter,
-    center,
-  );
-  shadow.addColorStop(0, `rgb(0 0 0 / ${PEARL.shadowAlpha})`);
-  shadow.addColorStop(1, 'rgb(0 0 0 / 0)');
-  ctx.fillStyle = shadow;
-  ctx.fillRect(0, 0, SPRITE_PX, SPRITE_PX);
-
   const lightX = center + radius * PEARL.lightOffset;
   const lightY = center + radius * PEARL.lightOffset;
   const body = ctx.createRadialGradient(
@@ -90,9 +79,14 @@ function drawPearl(ctx: CanvasRenderingContext2D, rgb: Rgb): void {
   body.addColorStop(PEARL.midStop, rgbString(rgb));
   body.addColorStop(1, mix(rgb, BLACK, PEARL.shadeMix));
   ctx.fillStyle = body;
+  ctx.shadowColor = `rgb(0 0 0 / ${PEARL.shadowAlpha})`;
+  ctx.shadowBlur = radius * PEARL.shadowBlur;
+  ctx.shadowOffsetX = radius * PEARL.shadowOffsetX;
+  ctx.shadowOffsetY = radius * PEARL.shadowOffsetY;
   ctx.beginPath();
   ctx.arc(center, center, radius, 0, FULL_TURN);
   ctx.fill();
+  ctx.shadowColor = 'transparent';
 
   const glossX = center + radius * PEARL.glossX;
   const glossY = center + radius * PEARL.glossY;

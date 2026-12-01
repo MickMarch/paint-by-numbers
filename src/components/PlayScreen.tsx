@@ -1,7 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type { Puzzle } from '../engine/pipeline';
 import { useAutosave } from '../hooks/useAutosave';
+import { usePieceDrag } from '../hooks/usePieceDrag';
 import { paletteHex } from '../render/colorUtils';
+import { preferences } from '../storage/preferences';
 import type { LoadedProject, ProjectProgress } from '../storage/projects';
+import type { BoardHandle } from './boardViewProps';
 import { Confetti, CONFETTI_LIFETIME_MS } from './Confetti';
 import { FinishOverlay } from './FinishOverlay';
 import { BoardView } from './BoardView';
@@ -10,6 +14,7 @@ import { Palette } from './Palette';
 const PERCENT = 100;
 const NOTICE_MS = 2200;
 const NO_HINT_NOTICE = 'Every area of this color is painted.';
+const NO_BEAD_HINT_NOTICE = 'Every bead of this color is placed.';
 const COLOR_DONE_CONFETTI = 36;
 
 interface ColorBurst {
@@ -28,11 +33,28 @@ function countUnfilled(filled: Uint8Array): number {
   return remaining;
 }
 
+/** Next color after `from` that still has unfilled regions, wrapping around. */
+function nextIncompleteColor(puzzle: Puzzle, filled: Uint8Array, from: number): number | null {
+  const remainingByColor = new Int32Array(puzzle.colorCount);
+  for (let r = 0; r < puzzle.regionCount; r++) if (!filled[r]) remainingByColor[puzzle.regionColor[r]]++;
+  for (let step = 1; step <= puzzle.colorCount; step++) {
+    const candidate = (from + step) % puzzle.colorCount;
+    if (remainingByColor[candidate] > 0) return candidate;
+  }
+  return null;
+}
+
 export function PlayScreen({ project, onExit }: PlayScreenProps) {
   const { puzzle } = project.data;
-  const [progress, setProgressState] = useState<ProjectProgress>(project.progress);
+  const isBeads = puzzle.kind === 'beads';
+  // Reopening a project starts on the first color that still has work left.
+  const [initialProgress] = useState<ProjectProgress>(() => ({
+    ...project.progress,
+    selectedColor: nextIncompleteColor(puzzle, project.progress.filled, puzzle.colorCount - 1),
+  }));
+  const [progress, setProgressState] = useState<ProjectProgress>(initialProgress);
   // Drag strokes place several beads between renders, so edits build on the latest value, not the render's.
-  const progressRef = useRef(project.progress);
+  const progressRef = useRef(initialProgress);
   const setProgress = (next: ProjectProgress) => {
     progressRef.current = next;
     setProgressState(next);
@@ -43,6 +65,8 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
   const [showFinish, setShowFinish] = useState(false);
   const [fitRequest, setFitRequest] = useState(0);
   const [burst, setBurst] = useState<ColorBurst | null>(null);
+  const [fastPlacement, setFastPlacement] = useState(preferences.fastPlacement);
+  const boardRef = useRef<BoardHandle>(null);
   const noticeTimerRef = useRef(0);
   const burstTimerRef = useRef(0);
   const { filled, selectedColor } = progress;
@@ -82,17 +106,6 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
     burstTimerRef.current = window.setTimeout(() => setBurst(null), CONFETTI_LIFETIME_MS);
   };
 
-  /** Next color after `from` that still has unpainted areas, wrapping around. */
-  const nextIncompleteColor = (nextFilled: Uint8Array, from: number): number | null => {
-    const remainingByColor = new Int32Array(puzzle.colorCount);
-    for (let r = 0; r < puzzle.regionCount; r++) if (!nextFilled[r]) remainingByColor[puzzle.regionColor[r]]++;
-    for (let step = 1; step <= puzzle.colorCount; step++) {
-      const candidate = (from + step) % puzzle.colorCount;
-      if (remainingByColor[candidate] > 0) return candidate;
-    }
-    return null;
-  };
-
   const handleRegionTap = (region: number) => {
     const progress = progressRef.current;
     const { filled, selectedColor } = progress;
@@ -105,7 +118,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
 
     let nextSelected: number | null = selectedColor;
     const colorDone = !puzzle.regionColor.some((color, r) => color === selectedColor && !nextFilled[r]);
-    if (colorDone) nextSelected = nextIncompleteColor(nextFilled, selectedColor);
+    if (colorDone) nextSelected = nextIncompleteColor(puzzle, nextFilled, selectedColor);
 
     setProgress({ ...progress, filled: nextFilled, fillOrder: nextOrder, selectedColor: nextSelected });
     if (countUnfilled(nextFilled) === 0) {
@@ -118,8 +131,13 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
 
   const handleSelect = (color: number) => setProgress({ ...progressRef.current, selectedColor: color });
   const handleHintResult = (found: boolean) => {
-    if (!found) showNotice(NO_HINT_NOTICE);
+    if (!found) showNotice(isBeads ? NO_BEAD_HINT_NOTICE : NO_HINT_NOTICE);
   };
+  const toggleFastPlacement = () => {
+    preferences.setFastPlacement(!fastPlacement);
+    setFastPlacement(!fastPlacement);
+  };
+  const { carried, startDrag } = usePieceDrag(boardRef, handleSelect, handleRegionTap);
 
   return (
     <div className="play">
@@ -152,6 +170,17 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
           >
             Hold to peek
           </button>
+          {isBeads && !isComplete && (
+            <button
+              type="button"
+              className="button fast-toggle"
+              aria-pressed={fastPlacement}
+              title="Drag across the board to place many beads at once"
+              onClick={toggleFastPlacement}
+            >
+              Fast
+            </button>
+          )}
         </div>
       </header>
       <main className="stage">
@@ -165,8 +194,17 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
           hintRequest={hintRequest}
           onHintResult={handleHintResult}
           fitRequest={fitRequest}
+          handleRef={boardRef}
+          fastPlacement={fastPlacement}
         />
-        {burst && <Confetti key={burst.id} colors={[burst.color]} count={COLOR_DONE_CONFETTI} />}
+        {burst && (
+          <Confetti
+            key={burst.id}
+            colors={[burst.color]}
+            count={COLOR_DONE_CONFETTI}
+            variant={isBeads ? 'pearls' : 'paper'}
+          />
+        )}
         {notice && <div className="busy">{notice}</div>}
         {showFinish && (
           <FinishOverlay
@@ -179,8 +217,30 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
       </main>
       {!isComplete && (
         <footer className="palette-dock">
-          <Palette puzzle={puzzle} filledArea={filledArea} selected={selectedColor} onSelect={handleSelect} />
+          <Palette
+            puzzle={puzzle}
+            filledArea={filledArea}
+            selected={selectedColor}
+            onSelect={handleSelect}
+            onPiecePointerDown={isBeads ? startDrag : undefined}
+          />
         </footer>
+      )}
+      {carried && (
+        <span
+          className="drag-piece pearl-piece"
+          aria-hidden="true"
+          style={
+            {
+              left: carried.x,
+              top: carried.y,
+              width: carried.size,
+              height: carried.size,
+              fontSize: carried.size,
+              '--swatch': paletteHex(puzzle.palette, carried.color),
+            } as CSSProperties
+          }
+        />
       )}
     </div>
   );

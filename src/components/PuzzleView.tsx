@@ -33,7 +33,7 @@ const LABEL_FONT_TO_RADIUS = 1.1;
 const MAX_LABEL_FONT_PX = 28;
 
 /** Vector region board for paint by numbers. */
-export function PuzzleView(props: BoardViewProps<PaintPuzzle>) {
+export function PuzzleView(props: Omit<BoardViewProps<PaintPuzzle>, 'handleRef' | 'fastPlacement'>) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const underlayRef = useRef<HTMLCanvasElement>(document.createElement('canvas'));

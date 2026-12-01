@@ -1,0 +1,622 @@
+{
+  "brand": "Apple Barrel",
+  "maker": "Plaid",
+  "sources": [
+    "https://plaidonline.com/apple-barrel-colors",
+    "https://plaidonline.com/brands/apple-barrel"
+  ],
+  "paints": [
+    {
+      "code": "20503",
+      "name": "White",
+      "hex": "#fbf9f3",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21884",
+      "name": "Snow White",
+      "hex": "#f6f7f2",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20782",
+      "name": "Misty White",
+      "hex": "#f3f4ee",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21377",
+      "name": "Snowflake",
+      "hex": "#ebf2ef",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21463",
+      "name": "Antique Parchment",
+      "hex": "#f8f0d9",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20505",
+      "name": "Antique White",
+      "hex": "#f6e6c6",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21464",
+      "name": "Cameo Pink",
+      "hex": "#ffc9c9",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21465",
+      "name": "Candy Pink",
+      "hex": "#ff9bbd",
+      "confidence": "estimated"
+    },
+    {
+      "code": "13424",
+      "name": "Peachy Pink",
+      "hex": "#f87685",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20251",
+      "name": "Pink Parfait",
+      "hex": "#ff97c6",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21379",
+      "name": "Pink Polish",
+      "hex": "#e998bd",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20216",
+      "name": "Fuchsia",
+      "hex": "#e57dc1",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20254",
+      "name": "Diva Pink",
+      "hex": "#f054a8",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21889",
+      "name": "Pink Eraser",
+      "hex": "#e05d8b",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20591",
+      "name": "Bright Magenta",
+      "hex": "#c85185",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20592",
+      "name": "Tapestry Wine",
+      "hex": "#723e44",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20577",
+      "name": "Barn Red",
+      "hex": "#7b4544",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21467",
+      "name": "Tuscan Red",
+      "hex": "#753d39",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21468",
+      "name": "Flamenco Red",
+      "hex": "#983839",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20590",
+      "name": "Cardinal Crimson",
+      "hex": "#bb2d3d",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20501",
+      "name": "Bright Red",
+      "hex": "#d0343f",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20784",
+      "name": "Red Apple",
+      "hex": "#bf2e3e",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21469",
+      "name": "Flag Red",
+      "hex": "#d33840",
+      "confidence": "estimated"
+    },
+    {
+      "code": "2605",
+      "name": "Crimson",
+      "hex": "#e12729",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21381",
+      "name": "Sweet Potato",
+      "hex": "#b95446",
+      "confidence": "estimated"
+    },
+    {
+      "code": "99259",
+      "name": "Flamingo Coral",
+      "hex": "#f67060",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21341",
+      "name": "Tropic Orange",
+      "hex": "#ff8e77",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20589",
+      "name": "Harvest Orange",
+      "hex": "#f25835",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20588",
+      "name": "Pumpkin Orange",
+      "hex": "#ff7935",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20218",
+      "name": "Mango",
+      "hex": "#ec8d49",
+      "confidence": "estimated"
+    },
+    {
+      "code": "13425",
+      "name": "Orange Sherbert",
+      "hex": "#ffa873",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21888",
+      "name": "Sunkissed Peach",
+      "hex": "#fcd5b5",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20764",
+      "name": "Apricot",
+      "hex": "#ffa410",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21186",
+      "name": "Golden Sunset",
+      "hex": "#cc9539",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20760",
+      "name": "King’s Gold",
+      "hex": "#e7aa40",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20502",
+      "name": "Yellow",
+      "hex": "#ffca16",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21384",
+      "name": "Sunny Day",
+      "hex": "#ffda74",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20513",
+      "name": "Bright Yellow",
+      "hex": "#ffd417",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20586",
+      "name": "Canary Yellow",
+      "hex": "#fee85d",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21474",
+      "name": "Yellow Flame",
+      "hex": "#ffe971",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21473",
+      "name": "Pale Daffodil",
+      "hex": "#ffed89",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21342",
+      "name": "Caterpillar",
+      "hex": "#c6e66d",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20740",
+      "name": "Parakeet",
+      "hex": "#69b847",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20523",
+      "name": "Kelly Green",
+      "hex": "#437646",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20756",
+      "name": "English Ivy Green",
+      "hex": "#585b41",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20407",
+      "name": "Hunter Green",
+      "hex": "#3b5345",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21386",
+      "name": "Arbor Green",
+      "hex": "#375d47",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21478",
+      "name": "Holly Branch",
+      "hex": "#1a6947",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20529",
+      "name": "Christmas Green",
+      "hex": "#256242",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21479",
+      "name": "New Shamrock",
+      "hex": "#00884c",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20598",
+      "name": "Green Clover",
+      "hex": "#00a373",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20587",
+      "name": "Spring Green",
+      "hex": "#5fb95e",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21480",
+      "name": "Lime Sherbert",
+      "hex": "#b0df89",
+      "confidence": "estimated"
+    },
+    {
+      "code": "4475",
+      "name": "Key West",
+      "hex": "#93e4d7",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20774",
+      "name": "Aquamarine",
+      "hex": "#4dc6b7",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20562",
+      "name": "Laguna",
+      "hex": "#009595",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21887",
+      "name": "Tuscan Teal",
+      "hex": "#267586",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20210",
+      "name": "Turquoise",
+      "hex": "#0089aa",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21482",
+      "name": "Bimini Blue",
+      "hex": "#00a9be",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20247",
+      "name": "Caribbean",
+      "hex": "#1db5c4",
+      "confidence": "estimated"
+    },
+    {
+      "code": "99262",
+      "name": "Aqua Sky",
+      "hex": "#6fcad6",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20741",
+      "name": "Cloudless",
+      "hex": "#a5e9ef",
+      "confidence": "estimated"
+    },
+    {
+      "code": "13429",
+      "name": "Green Turquoise",
+      "hex": "#00a286",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20751",
+      "name": "Regency Blue",
+      "hex": "#93d0eb",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20223",
+      "name": "Pool Blue",
+      "hex": "#42badd",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20255",
+      "name": "Cool Blue",
+      "hex": "#00b4e5",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21886",
+      "name": "Blue Cotton",
+      "hex": "#9fd0f0",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20225",
+      "name": "Bright Blue",
+      "hex": "#006bb3",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21892",
+      "name": "Award Blue",
+      "hex": "#235c88",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21485",
+      "name": "Blue Bonnet",
+      "hex": "#6bade5",
+      "confidence": "estimated"
+    },
+    {
+      "code": "99263",
+      "name": "Blue Kazoo",
+      "hex": "#3a6fb9",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20596",
+      "name": "Cobalt Hue",
+      "hex": "#1e4bb3",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20771",
+      "name": "Too Blue",
+      "hex": "#1d4d86",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21353",
+      "name": "Mountain Blue",
+      "hex": "#284a66",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20773",
+      "name": "English Navy",
+      "hex": "#3b455d",
+      "confidence": "estimated"
+    },
+    {
+      "code": "2616",
+      "name": "True Navy",
+      "hex": "#314362",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21488",
+      "name": "Purple Pansy",
+      "hex": "#553b76",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20594",
+      "name": "Royal Violet",
+      "hex": "#4e3d64",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20595",
+      "name": "Concord Grape",
+      "hex": "#6357a1",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21486",
+      "name": "Purple Iris",
+      "hex": "#6a55a0",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21893",
+      "name": "Lavender Sachet",
+      "hex": "#d5c0d9",
+      "confidence": "estimated"
+    },
+    {
+      "code": "13428",
+      "name": "Light Lavender",
+      "hex": "#cfa1d9",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20520",
+      "name": "Lavender",
+      "hex": "#a380a6",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21487",
+      "name": "Velvet Crush",
+      "hex": "#8a5d92",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20593",
+      "name": "Wild Iris",
+      "hex": "#65435f",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20578",
+      "name": "Chocolate Bar",
+      "hex": "#6b4240",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20258",
+      "name": "Melted Chocolate",
+      "hex": "#6b5141",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21129",
+      "name": "Brown Oxide",
+      "hex": "#755447",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20521",
+      "name": "Nutmeg Brown",
+      "hex": "#845c47",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20576",
+      "name": "Toffee",
+      "hex": "#a3775c",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20558",
+      "name": "Territorial Beige",
+      "hex": "#a48168",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21489",
+      "name": "Lite Mocha",
+      "hex": "#d4b291",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21390",
+      "name": "Khaki",
+      "hex": "#c2aa84",
+      "confidence": "estimated"
+    },
+    {
+      "code": "2608",
+      "name": "Country Tan",
+      "hex": "#af9a81",
+      "confidence": "estimated"
+    },
+    {
+      "code": "4471",
+      "name": "Beige",
+      "hex": "#ddccb3",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20512",
+      "name": "Burnt Umber",
+      "hex": "#57453e",
+      "confidence": "estimated"
+    },
+    {
+      "code": "4476",
+      "name": "Country Gray",
+      "hex": "#adaba4",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20580",
+      "name": "Pewter Gray",
+      "hex": "#757872",
+      "confidence": "estimated"
+    },
+    {
+      "code": "4470",
+      "name": "Elephant Gray",
+      "hex": "#868d8f",
+      "confidence": "estimated"
+    },
+    {
+      "code": "13427",
+      "name": "Dark Blue Gray",
+      "hex": "#5d6372",
+      "confidence": "estimated"
+    },
+    {
+      "code": "20504",
+      "name": "Black",
+      "hex": "#373737",
+      "confidence": "estimated"
+    },
+    {
+      "code": "21392",
+      "name": "Granite Gray",
+      "hex": "#c0c8c8",
+      "confidence": "estimated"
+    }
+  ]
+}

@@ -19,13 +19,14 @@ import {
 } from '../engine/config';
 import type { SourceImage } from '../engine/image';
 import { MATERIALS, materialInfo, type GridMaterial } from '../engine/materials';
+import { PAINT_BRANDS, paintBrand, type PaintBrandId } from '../engine/paints';
 import type { Puzzle } from '../engine/pipeline';
 import { useLookThumbnails } from '../hooks/useLookThumbnails';
 import { usePuzzleBuild } from '../hooks/usePuzzleBuild';
 import { BoardView } from './BoardView';
 import { LookStrip } from './LookStrip';
 
-type SliderKey = Exclude<keyof TuningSettings, 'kind' | 'beadShortSide'>;
+type SliderKey = Exclude<keyof TuningSettings, 'kind' | 'beadShortSide' | 'material' | 'paintBrand'>;
 
 /** Sliders marked paintOnly shape outlined regions and do nothing for bead grids. */
 const SLIDERS: { key: SliderKey; label: string; min: number; max: number; paintOnly?: boolean }[] = [
@@ -58,6 +59,10 @@ const KIND_COPY: Record<PuzzleKind, { title: string; intro: string; start: strin
   },
 };
 const NO_OP = () => {};
+const PAINT_OPTIONS: { id: PaintBrandId | null; label: string }[] = [
+  { id: null, label: 'Any color' },
+  ...PAINT_BRANDS.map((option) => ({ id: option.id, label: option.shortLabel })),
+];
 /** Color the material picker shows each sample piece in. */
 const MATERIAL_SAMPLE_COLOR = '#4f46e5';
 
@@ -91,6 +96,7 @@ export function DesignScreen(props: DesignScreenProps) {
   const lookId = matchLookPreset(settings);
   const difficultyId = matchDifficulty(settings);
   const puzzle = result?.puzzle ?? null;
+  const brand = paintBrand(settings.paintBrand);
 
   const applyMaterial = (next: GridMaterial) => {
     const nextInfo = materialInfo(next);
@@ -222,6 +228,31 @@ export function DesignScreen(props: DesignScreenProps) {
               <p className="estimate">{info.sizeNote}</p>
             </div>
           </>
+        )}
+
+        {kind === 'paint' && (
+          <div className="panel-section">
+            <h2>Paints</h2>
+            <div className="segmented" role="radiogroup" aria-label="Paints">
+              {PAINT_OPTIONS.map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={brand?.id === option.id || (!brand && option.id === null)}
+                  className={brand?.id === option.id || (!brand && option.id === null) ? 'is-active' : ''}
+                  onClick={() => onSettingsChange({ ...settings, paintBrand: option.id })}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <p className="estimate">
+              {brand
+                ? `Every color is a real ${brand.label} bottle, sold at ${brand.stores}. Screen colors are close, not exact.`
+                : 'Any color, for painting in the app. Pick a paint brand to print a kit you can buy paints for.'}
+            </p>
+          </div>
         )}
 
         <div className="panel-section">

@@ -1,5 +1,6 @@
 import type { EnhanceOptions } from './enhance';
 import { DEFAULT_MATERIAL, materialInfo, type GridMaterial } from './materials';
+import { paintBrand, type PaintBrandId } from './paints';
 
 export const WORKING_RESOLUTIONS = [800, 1200, 1600, 2000, 2400] as const;
 export const DEFAULT_WORKING_RESOLUTION = 1200;
@@ -62,6 +63,8 @@ export interface PuzzleOptions extends EnhanceOptions {
   /** Beads along the shorter side of the picture. */
   beadShortSide: number;
   material: GridMaterial;
+  /** Limits paint colors to one store paint line; null allows any color. */
+  paintBrand: PaintBrandId | null;
 }
 
 /** Photo correction applied before colors are chosen. */
@@ -78,6 +81,8 @@ export interface TuningSettings extends LookSettings {
   kind?: PuzzleKind;
   beadShortSide?: number;
   material?: GridMaterial;
+  /** Missing or null on paintings that allow any color. */
+  paintBrand?: PaintBrandId | null;
   colorCount: number;
   detailLevel: number;
   blurRadius: number;
@@ -122,6 +127,7 @@ export function resolvePuzzleOptions(width: number, height: number, settings: Tu
     kind: settings.kind ?? DEFAULT_PUZZLE_KIND,
     beadShortSide: settings.beadShortSide ?? DEFAULT_BEAD_SHORT_SIDE,
     material: materialInfo(settings.material).id,
+    paintBrand: paintBrand(settings.paintBrand)?.id ?? null,
     colorCount: settings.colorCount,
     minArea: Math.max(1, Math.round(DETAIL_MIN_AREA_PER_MEGAPIXEL[levelIndex] * megapixels)),
     minRadius: MIN_REGION_RADIUS_PX * Math.sqrt(megapixels),

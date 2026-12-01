@@ -7,6 +7,7 @@ import { enhanceLab } from './enhance';
 import { kmeansLab } from './quantize';
 import type { GridMaterial } from './materials';
 import { orderPalette } from './palette';
+import { paintBrand, paintPalette, snapToPaints, type PaintRef } from './paints';
 import { labelComponents, mergeRegions } from './segment';
 import { vectorTransferables, vectorize, type VectorData } from './vectorize';
 
@@ -29,6 +30,8 @@ interface PuzzleBase {
   colorCount: number;
   /** Total pixel area per palette color. */
   colorArea: Int32Array;
+  /** Store paint per palette color, when colors were limited to a paint line. */
+  paints?: PaintRef[];
 }
 
 /** Outlined regions. Older saved paintings have no `kind`. */
@@ -75,7 +78,10 @@ function buildPaintPuzzle(
 
   enhanceLab(lab, size, options);
 
-  const { centers, assignments } = kmeansLab(lab, size, options.colorCount);
+  const clusters = kmeansLab(lab, size, options.colorCount);
+  const brand = paintBrand(options.paintBrand);
+  const snapped = brand ? snapToPaints(lab, size, clusters.centers, brand) : null;
+  const { centers, assignments } = snapped ?? clusters;
 
   let components = labelComponents(assignments, width, height);
   const tooSmall = new Uint8Array(components.count);
@@ -103,9 +109,19 @@ function buildPaintPuzzle(
     anchors = findLabelAnchors(components.labels, components.count, dist, width);
   }
 
-  const rawArea = new Int32Array(options.colorCount);
+  const rawArea = new Int32Array(centers.length / LAB_CHANNELS);
   for (let c = 0; c < components.count; c++) rawArea[components.color[c]] += components.area[c];
-  const { colorCount, palette, colorArea, remap } = orderPalette(centers, rawArea);
+  const ordered = orderPalette(centers, rawArea);
+  const { colorCount, colorArea, remap } = ordered;
+  let { palette } = ordered;
+  let paints: PaintRef[] | undefined;
+  if (snapped) {
+    paints = new Array<PaintRef>(colorCount);
+    snapped.paints.forEach((paint, raw) => {
+      if (remap[raw] < colorCount) (paints as PaintRef[])[remap[raw]] = paint;
+    });
+    palette = paintPalette(paints);
+  }
 
   const regionColor = new Uint8Array(components.count);
   for (let c = 0; c < components.count; c++) regionColor[c] = remap[components.color[c]];
@@ -127,6 +143,7 @@ function buildPaintPuzzle(
     palette,
     colorCount,
     colorArea,
+    paints,
   };
 }
 

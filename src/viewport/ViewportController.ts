@@ -141,11 +141,6 @@ export class ViewportController {
     return this.screenToImage(this.viewWidth / 2, this.viewHeight / 2);
   }
 
-  /** Largest allowed zoom, for callers choosing a fly-to scale. */
-  maxScale(): number {
-    return this.clampScale(Infinity);
-  }
-
   /** Smoothly pans and zooms so the image point lands centered at the given scale. */
   flyTo(imageX: number, imageY: number, scale: number, durationMs: number): void {
     this.cancelFlight();

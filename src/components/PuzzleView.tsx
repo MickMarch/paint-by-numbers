@@ -15,8 +15,6 @@ const MAX_BORDER_SCREEN_PX = 2.5;
 const HINT_FLIGHT_MS = 700;
 const HINT_PULSE_MS = 2400;
 const HINT_PULSE_PERIOD_MS = 600;
-/** Hints zoom until the target area's inscribed radius is at least this many screen px. */
-const HINT_TARGET_SCREEN_RADIUS_PX = 36;
 const HINT_STROKE_SCREEN_PX = 4;
 const HINT_COLOR = '#4f46e5';
 const HINT_MIN_ALPHA = 0.35;
@@ -209,9 +207,8 @@ export function PuzzleView(props: Omit<BoardViewProps<PaintPuzzle>, 'handleRef' 
     }
     onHintResult?.(best !== NO_REGION);
     if (best === NO_REGION) return;
-    const neededScale = HINT_TARGET_SCREEN_RADIUS_PX / Math.max(puzzle.anchorRadius[best], 1);
-    const scale = Math.min(controller.maxScale(), Math.max(controller.transform.scale, neededScale));
-    controller.flyTo(puzzle.anchorX[best], puzzle.anchorY[best], scale, HINT_FLIGHT_MS);
+    // Hints pan to the area at the user's current zoom.
+    controller.flyTo(puzzle.anchorX[best], puzzle.anchorY[best], controller.transform.scale, HINT_FLIGHT_MS);
     hintRef.current = { region: best, startedAt: performance.now() };
     scheduleDraw();
   }, [props.hintRequest]);

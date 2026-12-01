@@ -14,7 +14,6 @@ const DEFAULT_BRUSH_HEX = '#4f46e5';
 const HINT_FLIGHT_MS = 700;
 const HINT_PULSE_MS = 2400;
 const HINT_PULSE_PERIOD_MS = 600;
-const HINT_TARGET_CELL_PX = 44;
 const HINT_STROKE_SCREEN_PX = 4;
 const HINT_COLOR = '#4f46e5';
 const HINT_MIN_ALPHA = 0.35;
@@ -228,8 +227,8 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
     }
     onHintResult?.(best !== NO_CELL);
     if (best === NO_CELL) return;
-    const scale = Math.min(controller.maxScale(), Math.max(controller.transform.scale, HINT_TARGET_CELL_PX));
-    controller.flyTo(puzzle.anchorX[best], puzzle.anchorY[best], scale, HINT_FLIGHT_MS);
+    // Hints pan to the bead at the user's current zoom.
+    controller.flyTo(puzzle.anchorX[best], puzzle.anchorY[best], controller.transform.scale, HINT_FLIGHT_MS);
     hintRef.current = { cell: best, startedAt: performance.now() };
     scheduleDraw();
   }, [props.hintRequest]);

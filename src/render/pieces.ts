@@ -37,8 +37,9 @@ interface DropShadow {
 
 /** Glossy round bead; values are fractions of the sprite (radius) or bead radius. */
 const PEARL = {
-  radiusOfSprite: 0.41,
-  shadow: { alpha: 0.4, blur: 0.16, offsetX: 0.06, offsetY: 0.12 },
+  /** Neighbors touch on the pegboard, matching fuse beads. */
+  radiusOfSprite: 0.5,
+  shadow: { alpha: 0.32, blur: 0.06, offsetX: 0.02, offsetY: 0.04 },
   lightOffset: -0.38,
   lightInnerRadius: 0.08,
   lightOuterRadius: 1.45,

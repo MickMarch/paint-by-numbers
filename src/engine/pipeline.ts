@@ -32,6 +32,8 @@ interface PuzzleBase {
   colorArea: Int32Array;
   /** Store paint per palette color, when colors were limited to a paint line. */
   paints?: PaintRef[];
+  /** Theme id when colors were swapped for a surprise theme; the finished picture stays hidden until done. */
+  surpriseTheme?: string;
 }
 
 /** Outlined regions. Older saved paintings have no `kind`. */

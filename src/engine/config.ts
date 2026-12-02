@@ -83,6 +83,8 @@ export interface TuningSettings extends LookSettings {
   material?: GridMaterial;
   /** Missing or null on paintings that allow any color. */
   paintBrand?: PaintBrandId | null;
+  /** Swaps the photo's colors for a random theme with the same lightness. Digital only, so no paint brand. */
+  surprise?: boolean;
   colorCount: number;
   detailLevel: number;
   blurRadius: number;
@@ -127,7 +129,7 @@ export function resolvePuzzleOptions(width: number, height: number, settings: Tu
     kind: settings.kind ?? DEFAULT_PUZZLE_KIND,
     beadShortSide: settings.beadShortSide ?? DEFAULT_BEAD_SHORT_SIDE,
     material: materialInfo(settings.material).id,
-    paintBrand: paintBrand(settings.paintBrand)?.id ?? null,
+    paintBrand: settings.surprise ? null : (paintBrand(settings.paintBrand)?.id ?? null),
     colorCount: settings.colorCount,
     minArea: Math.max(1, Math.round(DETAIL_MIN_AREA_PER_MEGAPIXEL[levelIndex] * megapixels)),
     minRadius: MIN_REGION_RADIUS_PX * Math.sqrt(megapixels),

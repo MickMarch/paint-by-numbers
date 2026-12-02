@@ -17,6 +17,7 @@ import {
   type PuzzleKind,
   type TuningSettings,
 } from '../engine/config';
+import { creditLine, type PhotoCredit } from '../engine/dailyPhoto';
 import type { SourceImage } from '../engine/image';
 import { MATERIALS, materialInfo, type GridMaterial } from '../engine/materials';
 import { PAINT_BRANDS, paintBrand, type PaintBrandId } from '../engine/paints';
@@ -26,7 +27,7 @@ import { usePuzzleBuild } from '../hooks/usePuzzleBuild';
 import { BoardView } from './BoardView';
 import { LookStrip } from './LookStrip';
 
-type SliderKey = Exclude<keyof TuningSettings, 'kind' | 'beadShortSide' | 'material' | 'paintBrand'>;
+type SliderKey = Exclude<keyof TuningSettings, 'kind' | 'beadShortSide' | 'material' | 'paintBrand' | 'surprise'>;
 
 /** Sliders marked paintOnly shape outlined regions and do nothing for bead grids. */
 const SLIDERS: { key: SliderKey; label: string; min: number; max: number; paintOnly?: boolean }[] = [
@@ -63,6 +64,12 @@ const PAINT_OPTIONS: { id: PaintBrandId | null; label: string }[] = [
   { id: null, label: 'Any color' },
   ...PAINT_BRANDS.map((option) => ({ id: option.id, label: option.shortLabel })),
 ];
+const COLOR_OPTIONS: { surprise: boolean; label: string }[] = [
+  { surprise: false, label: 'Photo colors' },
+  { surprise: true, label: 'Surprise colors' },
+];
+const SURPRISE_INTRO =
+  'Surprise colors: the preview is in gray because every color will be swapped for a random theme with the same lights and darks. You will see it come together as you paint.';
 /** Color the material picker shows each sample piece in. */
 const MATERIAL_SAMPLE_COLOR = '#4f46e5';
 
@@ -77,6 +84,7 @@ interface DesignScreenProps {
   onResolutionChange(resolution: number): void;
   onNewPhoto(): void;
   onStart(puzzle: Puzzle): void;
+  credit?: PhotoCredit;
 }
 
 export function DesignScreen(props: DesignScreenProps) {
@@ -96,7 +104,8 @@ export function DesignScreen(props: DesignScreenProps) {
   const lookId = matchLookPreset(settings);
   const difficultyId = matchDifficulty(settings);
   const puzzle = result?.puzzle ?? null;
-  const brand = paintBrand(settings.paintBrand);
+  const surprise = settings.surprise ?? false;
+  const brand = surprise ? null : paintBrand(settings.paintBrand);
 
   const applyMaterial = (next: GridMaterial) => {
     const nextInfo = materialInfo(next);
@@ -125,18 +134,25 @@ export function DesignScreen(props: DesignScreenProps) {
   };
 
   return (
-    <div className="design">
+    <div className={`design${surprise ? ' is-surprise' : ''}`}>
       <header className="design-header">
         <div>
           <h1>{copy.title}</h1>
-          <p>{copy.intro}</p>
+          <p>{surprise ? SURPRISE_INTRO : copy.intro}</p>
+          {props.credit && (
+            <p className="photo-credit">
+              <a href={props.credit.url} target="_blank" rel="noreferrer">
+                {creditLine(props.credit)}
+              </a>
+            </p>
+          )}
         </div>
         <button type="button" className="button" onClick={props.onNewPhoto}>
           Cancel
         </button>
       </header>
 
-      <main className="stage design-stage">
+      <main className={`stage design-stage${surprise && !comparing ? ' is-surprise' : ''}`}>
         {puzzle && (
           <BoardView
             puzzle={puzzle}
@@ -230,7 +246,28 @@ export function DesignScreen(props: DesignScreenProps) {
           </>
         )}
 
-        {kind === 'paint' && (
+        <div className="panel-section">
+          <h2>Colors</h2>
+          <div className="segmented" role="radiogroup" aria-label="Colors">
+            {COLOR_OPTIONS.map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                role="radio"
+                aria-checked={surprise === option.surprise}
+                className={surprise === option.surprise ? 'is-active' : ''}
+                onClick={() => onSettingsChange({ ...settings, surprise: option.surprise })}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          {surprise && (
+            <p className="estimate">A random color theme, kept secret until you finish. For playing in the app.</p>
+          )}
+        </div>
+
+        {kind === 'paint' && !surprise && (
           <div className="panel-section">
             <h2>Paints</h2>
             <div className="segmented" role="radiogroup" aria-label="Paints">

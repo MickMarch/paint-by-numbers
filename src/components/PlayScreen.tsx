@@ -84,6 +84,8 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
   const isComplete = remaining === 0;
   const totalArea = puzzle.width * puzzle.height;
   const paintedArea = filledArea.reduce((sum, area) => sum + area, 0);
+  // Surprise colors stay secret until the last area is painted.
+  const canPeek = !puzzle.surpriseTheme || isComplete;
   const percent = isComplete ? PERCENT : Math.floor((paintedArea / totalArea) * PERCENT);
 
   useAutosave(project.meta, puzzle, progress, percent);
@@ -160,17 +162,19 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
               Hint
             </button>
           )}
-          <button
-            type="button"
-            className="button hold-button"
-            onPointerDown={() => setPeeking(true)}
-            onPointerUp={() => setPeeking(false)}
-            onPointerLeave={() => setPeeking(false)}
-            onPointerCancel={() => setPeeking(false)}
-            onContextMenu={(event) => event.preventDefault()}
-          >
-            Hold to peek
-          </button>
+          {canPeek && (
+            <button
+              type="button"
+              className="button hold-button"
+              onPointerDown={() => setPeeking(true)}
+              onPointerUp={() => setPeeking(false)}
+              onPointerLeave={() => setPeeking(false)}
+              onPointerCancel={() => setPeeking(false)}
+              onContextMenu={(event) => event.preventDefault()}
+            >
+              Hold to peek
+            </button>
+          )}
           {isBeads && !isComplete && (
             <button
               type="button"

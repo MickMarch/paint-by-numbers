@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Puzzle } from '../engine/pipeline';
 import { paletteHex } from '../render/colorUtils';
+import { creditLine, type PhotoCredit } from '../engine/dailyPhoto';
 import type { PaintRef } from '../engine/paints';
 import { buildPaintKit, type PaintKit } from '../render/printKit';
 
@@ -11,6 +12,7 @@ const DAB_PERCENT = 0.5;
 interface PrintKitScreenProps {
   name: string;
   puzzle: Puzzle;
+  credit?: PhotoCredit;
   onClose(): void;
 }
 
@@ -64,7 +66,7 @@ function amountLabel(percent: number): string {
 }
 
 /** Print-ready pages for a kit: a numbered outline to paint on and a color key with a reference. */
-export function PrintKitScreen({ name, puzzle, onClose }: PrintKitScreenProps) {
+export function PrintKitScreen({ name, puzzle, credit, onClose }: PrintKitScreenProps) {
   const kit = useMemo(() => (puzzle.kind === 'beads' ? null : buildPaintKit(puzzle)), [puzzle]);
   const paints = puzzle.paints?.length === puzzle.colorCount ? puzzle.paints : null;
 
@@ -90,6 +92,7 @@ export function PrintKitScreen({ name, puzzle, onClose }: PrintKitScreenProps) {
             <h1 className="print-title">{name}</h1>
             <p className="print-subtitle">Paint by numbers - {puzzle.colorCount} colors</p>
             <OutlineSheet kit={kit} />
+            {credit && <p className="print-credit">{creditLine(credit)}</p>}
           </section>
 
           <section className="print-page">

@@ -13,7 +13,9 @@ import {
   DEFAULT_WORKING_RESOLUTION,
   type TuningSettings,
 } from './engine/config';
+import { fetchDailyPhoto, type DailySourceId, type PhotoCredit } from './engine/dailyPhoto';
 import { loadSourceImage, type SourceImage } from './engine/image';
+import { randomSurpriseTheme, surprisePalette } from './engine/surprise';
 import type { Puzzle } from './engine/pipeline';
 import { createBackup, downloadBlob, restoreBackup } from './storage/backup';
 import { preferences } from './storage/preferences';
@@ -43,6 +45,14 @@ const DEFAULT_SETTINGS: TuningSettings = {
 interface Draft {
   photo: Blob;
   name: string;
+  credit?: PhotoCredit;
+}
+
+/** Gives a surprise painting its random theme once, when it is saved, so the design preview never shows it. */
+function withSurpriseColors(puzzle: Puzzle, settings: TuningSettings): Puzzle {
+  if (!settings.surprise) return puzzle;
+  const theme = randomSurpriseTheme();
+  return { ...puzzle, palette: surprisePalette(puzzle.palette, puzzle.colorCount, theme), surpriseTheme: theme.id };
 }
 
 /** Separate workers keep thumbnail renders from delaying the main preview. */
@@ -82,6 +92,7 @@ export default function App() {
   const [activeProject, setActiveProject] = useState<LoadedProject | null>(null);
   const [printProject, setPrintProject] = useState<LoadedProject | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fetchingDaily, setFetchingDaily] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState(preferences.lastBackupAt);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
@@ -101,11 +112,30 @@ export default function App() {
     void refreshProjects();
   }, []);
 
-  const startDraft = (photo: Blob, name: string, draftSettings: TuningSettings, draftResolution: number) => {
+  const startDraft = (
+    photo: Blob,
+    name: string,
+    draftSettings: TuningSettings,
+    draftResolution: number,
+    credit?: PhotoCredit,
+  ) => {
     setError(null);
     setSettings(draftSettings);
     setResolution(draftResolution);
-    setDraft({ photo, name });
+    setDraft({ photo, name, credit });
+  };
+
+  const handleDailyPhoto = async (source: DailySourceId) => {
+    setError(null);
+    setFetchingDaily(true);
+    try {
+      const daily = await fetchDailyPhoto(source);
+      startDraft(daily.blob, daily.name, DEFAULT_SETTINGS, DEFAULT_WORKING_RESOLUTION, daily.credit);
+    } catch (err) {
+      setError(`Could not download today's photo. Check your connection and try again. (${String(err)})`);
+    } finally {
+      setFetchingDaily(false);
+    }
   };
 
   const handleChoosePhoto = (file: File) => {
@@ -122,7 +152,8 @@ export default function App() {
   const handleRemake = async (id: string) => {
     const project = await loadProject(id);
     if (!project) return;
-    startDraft(project.data.photo, project.meta.name, project.data.settings, project.data.resolution);
+    const { photo, settings, resolution, credit } = project.data;
+    startDraft(photo, project.meta.name, settings, resolution, credit);
   };
 
   const handlePrint = async (id: string) => {
@@ -139,7 +170,8 @@ export default function App() {
   const handleStart = async (puzzle: Puzzle) => {
     if (!draft) return;
     try {
-      const project = await createProject(draft.name, draft.photo, puzzle, settings, resolution);
+      const finalPuzzle = withSurpriseColors(puzzle, settings);
+      const project = await createProject(draft.name, draft.photo, finalPuzzle, settings, resolution, draft.credit);
       setDraft(null);
       setActiveProject(project);
     } catch (err) {
@@ -191,6 +223,7 @@ export default function App() {
       <PrintKitScreen
         name={printProject.meta.name}
         puzzle={printProject.data.puzzle}
+        credit={printProject.data.credit}
         onClose={() => setPrintProject(null)}
       />
     );
@@ -211,6 +244,7 @@ export default function App() {
         onSettingsChange={setSettings}
         resolution={resolution}
         onResolutionChange={setResolution}
+        credit={draft.credit}
         onNewPhoto={returnToGallery}
         onStart={handleStart}
       />
@@ -221,8 +255,9 @@ export default function App() {
     <GalleryScreen
       projects={projects}
       error={error}
-      loadingPhoto={draft !== null}
+      loadingPhoto={draft !== null || fetchingDaily}
       onChoosePhoto={handleChoosePhoto}
+      onDailyPhoto={handleDailyPhoto}
       onOpen={handleOpen}
       onRemake={handleRemake}
       onPrint={handlePrint}

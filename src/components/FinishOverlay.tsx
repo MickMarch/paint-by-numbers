@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Puzzle } from '../engine/pipeline';
 import { materialInfo } from '../engine/materials';
+import { surpriseTheme } from '../engine/surprise';
 import { paletteHex } from '../render/colorUtils';
 import { Confetti } from './Confetti';
 
@@ -22,6 +23,7 @@ export function FinishOverlay({ puzzle, name, onAdmire, onGallery }: FinishOverl
   );
   const isGrid = puzzle.kind === 'beads';
   const material = materialInfo(puzzle.kind === 'beads' ? puzzle.material : undefined);
+  const theme = surpriseTheme(puzzle.surpriseTheme);
   const count = Math.max(MIN_FINISH_CONFETTI, colors.length * FINISH_CONFETTI_PER_COLOR);
 
   return (
@@ -33,6 +35,11 @@ export function FinishOverlay({ puzzle, name, onAdmire, onGallery }: FinishOverl
           {isGrid ? `You placed every piece of` : 'You painted'} <strong>{name}</strong>:{' '}
           {puzzle.regionCount.toLocaleString()} {isGrid ? material.unit : 'areas'} in {puzzle.colorCount} colors.
         </p>
+        {theme && (
+          <p className="finish-theme">
+            Your surprise theme was <strong>{theme.label}</strong>.
+          </p>
+        )}
         <div className="finish-actions">
           <button type="button" className="button" onClick={onAdmire}>
             Admire it

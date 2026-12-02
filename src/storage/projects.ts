@@ -1,4 +1,5 @@
 import type { TuningSettings } from '../engine/config';
+import type { PhotoCredit } from '../engine/dailyPhoto';
 import type { Puzzle } from '../engine/pipeline';
 import { STORES, dbDeleteEverywhere, dbGet, dbGetAll, dbPut, dbPutMany } from './db';
 
@@ -20,6 +21,8 @@ export interface ProjectData {
   resolution: number;
   /** Original photo, kept so the project can be remade with different settings. */
   photo: Blob;
+  /** Set when the photo was downloaded from a free photo service. */
+  credit?: PhotoCredit;
 }
 
 export interface ProjectProgress {
@@ -64,6 +67,7 @@ export async function createProject(
   puzzle: Puzzle,
   settings: TuningSettings,
   resolution: number,
+  credit?: PhotoCredit,
 ): Promise<LoadedProject> {
   const id = crypto.randomUUID();
   const now = Date.now();
@@ -76,7 +80,7 @@ export async function createProject(
     width: puzzle.width,
     height: puzzle.height,
   };
-  const data: ProjectData = { id, puzzle, settings, resolution, photo };
+  const data: ProjectData = { id, puzzle, settings, resolution, photo, credit };
   const progress: ProjectProgress = {
     id,
     filled: new Uint8Array(puzzle.regionCount),

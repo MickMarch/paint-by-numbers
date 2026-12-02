@@ -74,7 +74,8 @@ export function rgbToLab(r: number, g: number, b: number, out: Float32Array, off
   out[offset + 2] = LAB_B_SCALE * (fy - fz);
 }
 
-export function labToRgb(l: number, a: number, b: number): [number, number, number] {
+/** Linear sRGB, unclamped, so callers can tell whether a LAB color is displayable. */
+function labToLinearRgb(l: number, a: number, b: number): [number, number, number] {
   const fy = (l + LAB_L_OFFSET) / LAB_L_SCALE;
   const fx = fy + a / LAB_A_SCALE;
   const fz = fy - b / LAB_B_SCALE;
@@ -82,10 +83,19 @@ export function labToRgb(l: number, a: number, b: number): [number, number, numb
   const y = labFInverse(fy) * D65_WHITE_Y;
   const z = labFInverse(fz) * D65_WHITE_Z;
   return [
-    encodeSrgb(x * XYZ_TO_RGB[0] + y * XYZ_TO_RGB[1] + z * XYZ_TO_RGB[2]),
-    encodeSrgb(x * XYZ_TO_RGB[3] + y * XYZ_TO_RGB[4] + z * XYZ_TO_RGB[5]),
-    encodeSrgb(x * XYZ_TO_RGB[6] + y * XYZ_TO_RGB[7] + z * XYZ_TO_RGB[8]),
+    x * XYZ_TO_RGB[0] + y * XYZ_TO_RGB[1] + z * XYZ_TO_RGB[2],
+    x * XYZ_TO_RGB[3] + y * XYZ_TO_RGB[4] + z * XYZ_TO_RGB[5],
+    x * XYZ_TO_RGB[6] + y * XYZ_TO_RGB[7] + z * XYZ_TO_RGB[8],
   ];
+}
+
+export function labToRgb(l: number, a: number, b: number): [number, number, number] {
+  const [r, g, bl] = labToLinearRgb(l, a, b);
+  return [encodeSrgb(r), encodeSrgb(g), encodeSrgb(bl)];
+}
+
+export function isLabInGamut(l: number, a: number, b: number): boolean {
+  return labToLinearRgb(l, a, b).every((channel) => channel >= 0 && channel <= 1);
 }
 
 export function labDistanceSq(a: Float32Array, aOffset: number, b: Float32Array, bOffset: number): number {

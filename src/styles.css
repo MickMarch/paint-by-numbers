@@ -1215,3 +1215,43 @@ body,
     grid-template-columns: 14px 28px 1fr;
   }
 }
+
+/* Daily photo and surprise colors */
+.daily-photos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 16px 0;
+}
+
+.daily-label {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.daily-button {
+  font-size: 14px;
+}
+
+.photo-credit,
+.print-credit {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.photo-credit a {
+  color: inherit;
+}
+
+.design-stage.is-surprise canvas,
+.design.is-surprise .look-thumb img {
+  filter: grayscale(1);
+}
+
+.finish-theme {
+  margin-top: 0;
+}

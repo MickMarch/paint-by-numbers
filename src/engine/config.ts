@@ -61,6 +61,13 @@ export const DEFAULT_LEAD_STEP = 1;
  * piece keeps visible glass between its leads on both sides.
  */
 export const GLASS_MIN_RADIUS_OF_LEAD = 1.25;
+/**
+ * Glass outlines are opened by a disk this many lead widths across in radius, trimming
+ * tendrils and necks a glass cutter could not follow.
+ */
+export const GLASS_OPENING_OF_LEAD = 1;
+/** Glass cuts are long smooth curves, so its borders are smoothed and simplified harder. */
+export const GLASS_VECTOR_OPTIONS = { smoothingPasses: 10, simplifyTolerance: 0.5 } as const;
 
 /** Absorbs float error so an exact fit is not cropped by a whole bead. */
 const GRID_ROUNDING_EPSILON = 1e-6;

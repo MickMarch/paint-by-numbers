@@ -2,13 +2,13 @@ import { distanceToRegionEdge, findLabelAnchors } from './anchors';
 import { boxBlur } from './blur';
 import { buildBeadPuzzle } from './beads';
 import { LAB_CHANNELS, rgbToLab } from './color';
-import type { PuzzleOptions } from './config';
+import { GLASS_OPENING_OF_LEAD, GLASS_VECTOR_OPTIONS, type PuzzleOptions } from './config';
 import { enhanceLab } from './enhance';
 import { kmeansLab } from './quantize';
 import type { GridMaterial } from './materials';
 import { orderPalette } from './palette';
 import { paintBrand, paintPalette, snapToPaints, type PaintRef } from './paints';
-import { labelComponents, mergeRegions } from './segment';
+import { labelComponents, mergeRegions, openRegions } from './segment';
 import { vectorTransferables, vectorize, type VectorData } from './vectorize';
 
 const RGBA_STRIDE = 4;
@@ -86,6 +86,13 @@ function buildPaintPuzzle(rgba: Uint8ClampedArray, width: number, height: number
   }
   let colorIndex = mergeRegions(width, height, centers, components, tooSmall, options.minArea);
   components = labelComponents(colorIndex, width, height);
+  const isGlass = options.kind === 'glass';
+  if (isGlass) {
+    const edgeDistance = distanceToRegionEdge(components.labels, width, height);
+    const radius = options.leadWidth * GLASS_OPENING_OF_LEAD;
+    colorIndex = openRegions(colorIndex, components.labels, edgeDistance, width, height, radius);
+    components = labelComponents(colorIndex, width, height);
+  }
 
   let dist = distanceToRegionEdge(components.labels, width, height);
   let anchors = findLabelAnchors(components.labels, components.count, dist, width);
@@ -124,9 +131,10 @@ function buildPaintPuzzle(rgba: Uint8ClampedArray, width: number, height: number
   const regionColor = new Uint8Array(components.count);
   for (let c = 0; c < components.count; c++) regionColor[c] = remap[components.color[c]];
 
-  const vector = vectorize(components.labels, width, height, components.count);
+  const vector = isGlass
+    ? vectorize(components.labels, width, height, components.count, GLASS_VECTOR_OPTIONS)
+    : vectorize(components.labels, width, height, components.count);
 
-  const isGlass = options.kind === 'glass';
   return {
     kind: isGlass ? 'glass' : 'paint',
     ...(isGlass && { leadWidth: options.leadWidth }),

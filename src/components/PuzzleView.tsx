@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import type { PaintPuzzle } from '../engine/pipeline';
 import { paletteHex } from '../render/colorUtils';
 import { CURSOR_PAINT, CURSOR_PAN, boardCursorVariables } from '../render/cursors';
+import { drawGlassLayers, isGlass, visibleRadius } from '../render/glass';
 import { OUTLINE_COLOR, renderUnderlay, type DisplayState } from '../render/raster';
 import { VectorScene } from '../render/vectorScene';
 import { ViewportController, type Point } from '../viewport/ViewportController';
@@ -99,10 +100,7 @@ export function PuzzleView(props: Omit<BoardViewProps<PaintPuzzle>, 'handleRef' 
           ctx.fill(path);
         }
         if (layers.borders) {
-          const screenWidth = Math.min(
-            MAX_BORDER_SCREEN_PX,
-            Math.max(MIN_BORDER_SCREEN_PX, BORDER_IMAGE_PX * t.scale),
-          );
+          const screenWidth = Math.min(MAX_BORDER_SCREEN_PX, Math.max(MIN_BORDER_SCREEN_PX, BORDER_IMAGE_PX * t.scale));
           ctx.lineWidth = screenWidth / t.scale;
           ctx.lineJoin = 'round';
           ctx.lineCap = 'round';
@@ -110,6 +108,7 @@ export function PuzzleView(props: Omit<BoardViewProps<PaintPuzzle>, 'handleRef' 
           ctx.stroke(layers.borders);
         }
       }
+      if (isGlass(puzzle)) drawGlassLayers(ctx, puzzle, sceneRef.current);
       const hint = hintRef.current;
       const elapsed = performance.now() - hint.startedAt;
       if (hint.region !== NO_REGION && elapsed < HINT_PULSE_MS && !filled[hint.region]) {
@@ -129,9 +128,10 @@ export function PuzzleView(props: Omit<BoardViewProps<PaintPuzzle>, 'handleRef' 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     let currentFontSize = 0;
+    const glass = isGlass(puzzle);
     for (let r = 0; r < puzzle.regionCount; r++) {
       if (filled[r]) continue;
-      const screenRadius = puzzle.anchorRadius[r] * t.scale;
+      const screenRadius = (glass ? visibleRadius(puzzle, r) : puzzle.anchorRadius[r]) * t.scale;
       if (screenRadius < MIN_LABEL_SCREEN_RADIUS_PX) continue;
       const sx = puzzle.anchorX[r] * t.scale + t.x;
       const sy = puzzle.anchorY[r] * t.scale + t.y;

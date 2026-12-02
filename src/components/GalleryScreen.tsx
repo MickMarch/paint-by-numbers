@@ -132,6 +132,7 @@ export function GalleryScreen(props: GalleryScreenProps) {
       />
       {props.error && <p className="error-text">{props.error}</p>}
       <div className="gallery-grid">
+        <DailyPhotoCards disabled={props.loadingPhoto} onPick={props.onDailyPhoto} />
         <label className="gallery-card new-card">
           <span className="new-card-plus" aria-hidden="true">
             +
@@ -139,7 +140,6 @@ export function GalleryScreen(props: GalleryScreenProps) {
           <span>{props.loadingPhoto ? 'Loading photo...' : 'New painting'}</span>
           <input type="file" accept={IMAGE_ACCEPT} onChange={handleFileInput} hidden />
         </label>
-        <DailyPhotoCards disabled={props.loadingPhoto} onPick={props.onDailyPhoto} />
         {projects.map((project) => (
           <article key={project.id} className="gallery-card">
             <button type="button" className="card-open" onClick={() => props.onOpen(project.id)}>

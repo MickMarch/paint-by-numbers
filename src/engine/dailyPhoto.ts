@@ -8,8 +8,8 @@ export interface DailySource {
 }
 
 export const DAILY_SOURCES: readonly DailySource[] = [
-  { id: 'picsum', label: 'Daily photo', description: 'A free Unsplash photo, new every day' },
-  { id: 'wikimedia', label: 'Wikipedia picture', description: "Wikimedia's picture of the day" },
+  { id: 'picsum', label: 'Photo of the day', description: 'A free Unsplash photo, new every day' },
+  { id: 'wikimedia', label: 'Wikipedia pick', description: "Wikimedia's picture of the day" },
 ];
 
 /** Who made a downloaded photo, shown wherever the painting is. */
@@ -32,12 +32,16 @@ const PICSUM_ORIGIN = 'https://picsum.photos';
 /** Landscape 4:3, large enough for the finest working resolution's preview. */
 const PICSUM_WIDTH = 1600;
 const PICSUM_HEIGHT = 1200;
+const PICSUM_THUMB_WIDTH = 480;
+const PICSUM_THUMB_HEIGHT = 360;
 const PICSUM_ID_PATTERN = /\/id\/(\d+)\//;
 const PICSUM_SITE = 'Unsplash';
 
 const WIKIMEDIA_FEED = 'https://api.wikimedia.org/feed/v1/wikipedia/en/featured';
 /** Wikimedia only serves thumbnails at its standard widths. */
 const WIKIMEDIA_THUMB_WIDTH = 1920;
+/** Standard Wikimedia width that covers a gallery card on high-density screens. */
+const WIKIMEDIA_CARD_WIDTH = 500;
 const WIKIMEDIA_THUMB_WIDTH_PATTERN = /\/\d+px-/;
 const WIKIMEDIA_SITE = 'Wikimedia Commons';
 const WIKIMEDIA_FALLBACK_NAME = 'Picture of the day';
@@ -70,24 +74,39 @@ async function fetchOk(url: string, init?: RequestInit): Promise<Response> {
   return response;
 }
 
+/** Today's photo from one source, enough to show a card before downloading the full image. */
+export interface DailyPreview {
+  source: DailySourceId;
+  name: string;
+  credit: PhotoCredit;
+  /** Small image for the gallery card. */
+  thumbUrl: string;
+  /** Full-size image to paint. */
+  photoUrl: string;
+}
+
 interface PicsumInfo {
   author: string;
   url: string;
 }
 
-async function fetchPicsum(today: Date): Promise<DailyPhoto> {
-  const response = await fetchOk(`${PICSUM_ORIGIN}/seed/${utcDay(today)}/${PICSUM_WIDTH}/${PICSUM_HEIGHT}`);
-  const blob = await response.blob();
-  const id = PICSUM_ID_PATTERN.exec(response.url)?.[1];
+async function previewPicsum(today: Date): Promise<DailyPreview> {
+  // The seed redirect names the photo's id, which gives a stable full-size URL and the author.
+  const thumb = await fetchOk(`${PICSUM_ORIGIN}/seed/${utcDay(today)}/${PICSUM_THUMB_WIDTH}/${PICSUM_THUMB_HEIGHT}`);
+  const id = PICSUM_ID_PATTERN.exec(thumb.url)?.[1];
   const info: PicsumInfo | null = id
     ? await fetchOk(`${PICSUM_ORIGIN}/id/${id}/info`)
         .then((info) => info.json() as Promise<PicsumInfo>)
         .catch(() => null)
     : null;
   return {
-    blob,
+    source: 'picsum',
     name: `Daily photo, ${today.toLocaleDateString(undefined, NAME_DATE_FORMAT)}`,
     credit: { author: info?.author ?? 'Unknown', site: PICSUM_SITE, url: info?.url ?? PICSUM_ORIGIN },
+    thumbUrl: thumb.url,
+    photoUrl: id
+      ? `${PICSUM_ORIGIN}/id/${id}/${PICSUM_WIDTH}/${PICSUM_HEIGHT}`
+      : `${PICSUM_ORIGIN}/seed/${utcDay(today)}/${PICSUM_WIDTH}/${PICSUM_HEIGHT}`,
   };
 }
 
@@ -101,10 +120,10 @@ interface WikimediaImage {
   description?: { text: string };
 }
 
-function wikimediaImageUrl(image: WikimediaImage): string {
-  // Thumbnails are JPEG or PNG renders, so SVG and TIFF originals still load.
-  return image.image.width > WIKIMEDIA_THUMB_WIDTH
-    ? image.thumbnail.source.replace(WIKIMEDIA_THUMB_WIDTH_PATTERN, `/${WIKIMEDIA_THUMB_WIDTH}px-`)
+/** Thumbnails are JPEG or PNG renders, so SVG and TIFF originals still load. */
+function wikimediaThumbUrl(image: WikimediaImage, width: number): string {
+  return image.image.width > width
+    ? image.thumbnail.source.replace(WIKIMEDIA_THUMB_WIDTH_PATTERN, `/${width}px-`)
     : image.thumbnail.source;
 }
 
@@ -119,16 +138,15 @@ async function fetchWikimediaFeed(day: Date): Promise<WikimediaImage | null> {
   return feed.image ?? null;
 }
 
-async function fetchWikimedia(today: Date): Promise<DailyPhoto> {
+async function previewWikimedia(today: Date): Promise<DailyPreview> {
   let image: WikimediaImage | null = null;
   for (let back = 0; back < WIKIMEDIA_DAYS_BACK && !image; back++) {
     // A day can be missing early in its UTC morning, so a failed day falls back to the one before.
     image = await fetchWikimediaFeed(new Date(today.getTime() - back * MS_PER_DAY)).catch(() => null);
   }
   if (!image) throw new Error('No picture of the day was published');
-  const blob = await (await fetchOk(wikimediaImageUrl(image))).blob();
   return {
-    blob,
+    source: 'wikimedia',
     name: clipName(image.description?.text || WIKIMEDIA_FALLBACK_NAME),
     credit: {
       author: image.artist?.text.trim() || 'Unknown',
@@ -137,11 +155,29 @@ async function fetchWikimedia(today: Date): Promise<DailyPhoto> {
       license: image.license?.type,
       licenseUrl: image.license?.url,
     },
+    thumbUrl: wikimediaThumbUrl(image, WIKIMEDIA_CARD_WIDTH),
+    photoUrl: wikimediaThumbUrl(image, WIKIMEDIA_THUMB_WIDTH),
   };
 }
 
-export async function fetchDailyPhoto(source: DailySourceId, today = new Date()): Promise<DailyPhoto> {
-  return source === 'picsum' ? fetchPicsum(today) : fetchWikimedia(today);
+/** One request per source per day, shared by every gallery visit. */
+const previewCache = new Map<string, Promise<DailyPreview>>();
+
+export function fetchDailyPreview(source: DailySourceId, today = new Date()): Promise<DailyPreview> {
+  const key = `${source}:${utcDay(today)}`;
+  let preview = previewCache.get(key);
+  if (!preview) {
+    preview = source === 'picsum' ? previewPicsum(today) : previewWikimedia(today);
+    // A failed fetch is retried on the next visit rather than cached.
+    preview.catch(() => previewCache.delete(key));
+    previewCache.set(key, preview);
+  }
+  return preview;
+}
+
+export async function downloadDailyPhoto(preview: DailyPreview): Promise<DailyPhoto> {
+  const blob = await (await fetchOk(preview.photoUrl)).blob();
+  return { blob, name: preview.name, credit: preview.credit };
 }
 
 export function creditLine(credit: PhotoCredit): string {

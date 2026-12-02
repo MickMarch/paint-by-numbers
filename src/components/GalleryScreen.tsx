@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { IS_DEV_CHANNEL } from '../channel';
-import { DAILY_SOURCES, type DailySourceId } from '../engine/dailyPhoto';
+import type { DailyPreview } from '../engine/dailyPhoto';
+import { DailyPhotoCards } from './DailyPhotoCards';
 import { BACKUP_ACCEPT } from '../storage/backup';
 import { loadThumbnail, type ProjectMeta } from '../storage/projects';
 import { isIos, isStandalone } from '../pwa/useInstallPrompt';
@@ -16,7 +17,7 @@ interface GalleryScreenProps {
   error: string | null;
   loadingPhoto: boolean;
   onChoosePhoto(file: File): void;
-  onDailyPhoto(source: DailySourceId): void;
+  onDailyPhoto(preview: DailyPreview): void;
   onOpen(id: string): void;
   onRemake(id: string): void;
   onPrint(id: string): void;
@@ -52,26 +53,6 @@ function useThumbnailUrls(projects: ProjectMeta[] | null): Record<string, string
     };
   }, [projects]);
   return urls;
-}
-
-function DailyPhotoPicker({ disabled, onPick }: { disabled: boolean; onPick(source: DailySourceId): void }) {
-  return (
-    <div className="daily-photos" role="group" aria-label="Today's free photos">
-      <span className="daily-label">Or paint today's photo:</span>
-      {DAILY_SOURCES.map((source) => (
-        <button
-          key={source.id}
-          type="button"
-          className="button daily-button"
-          title={source.description}
-          disabled={disabled}
-          onClick={() => onPick(source.id)}
-        >
-          {source.label}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 export function GalleryScreen(props: GalleryScreenProps) {
@@ -111,7 +92,10 @@ export function GalleryScreen(props: GalleryScreenProps) {
           <input type="file" accept={IMAGE_ACCEPT} onChange={handleFileInput} hidden />
         </label>
         <p className="hint">or drop one here. Your paintings save on this device automatically.</p>
-        <DailyPhotoPicker disabled={props.loadingPhoto} onPick={props.onDailyPhoto} />
+        <p className="hint">Or paint one of today's photos:</p>
+        <div className="gallery-grid welcome-daily">
+          <DailyPhotoCards disabled={props.loadingPhoto} onPick={props.onDailyPhoto} />
+        </div>
         {isIos() && isStandalone() && (
           <p className="hint">Painted in Safari before? Back up there, then restore the file here.</p>
         )}
@@ -138,7 +122,6 @@ export function GalleryScreen(props: GalleryScreenProps) {
       <header className="gallery-header">
         <h1>Your paintings</h1>
       </header>
-      <DailyPhotoPicker disabled={props.loadingPhoto} onPick={props.onDailyPhoto} />
       <SafetyPanel
         projects={projects}
         lastBackupAt={props.lastBackupAt}
@@ -156,6 +139,7 @@ export function GalleryScreen(props: GalleryScreenProps) {
           <span>{props.loadingPhoto ? 'Loading photo...' : 'New painting'}</span>
           <input type="file" accept={IMAGE_ACCEPT} onChange={handleFileInput} hidden />
         </label>
+        <DailyPhotoCards disabled={props.loadingPhoto} onPick={props.onDailyPhoto} />
         {projects.map((project) => (
           <article key={project.id} className="gallery-card">
             <button type="button" className="card-open" onClick={() => props.onOpen(project.id)}>

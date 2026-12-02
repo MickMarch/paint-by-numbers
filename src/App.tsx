@@ -13,7 +13,7 @@ import {
   DEFAULT_WORKING_RESOLUTION,
   type TuningSettings,
 } from './engine/config';
-import { fetchDailyPhoto, type DailySourceId, type PhotoCredit } from './engine/dailyPhoto';
+import { downloadDailyPhoto, type DailyPreview, type PhotoCredit } from './engine/dailyPhoto';
 import { loadSourceImage, type SourceImage } from './engine/image';
 import { randomSurpriseTheme, surprisePalette } from './engine/surprise';
 import type { Puzzle } from './engine/pipeline';
@@ -125,11 +125,11 @@ export default function App() {
     setDraft({ photo, name, credit });
   };
 
-  const handleDailyPhoto = async (source: DailySourceId) => {
+  const handleDailyPhoto = async (preview: DailyPreview) => {
     setError(null);
     setFetchingDaily(true);
     try {
-      const daily = await fetchDailyPhoto(source);
+      const daily = await downloadDailyPhoto(preview);
       startDraft(daily.blob, daily.name, DEFAULT_SETTINGS, DEFAULT_WORKING_RESOLUTION, daily.credit);
     } catch (err) {
       setError(`Could not download today's photo. Check your connection and try again. (${String(err)})`);

@@ -28,14 +28,8 @@ const REVERSED_BIT = 1;
 /** Separates rings inside VectorData.ringEntries. */
 export const RING_END = -1;
 
-export interface VectorOptions {
-  /** Binomial smoothing passes per chain; more gives rounder curves. */
-  smoothingPasses: number;
-  /** Largest deviation in pixels a dropped point may have from the simplified chain. */
-  simplifyTolerance: number;
-}
-
-export const DEFAULT_VECTOR_OPTIONS: VectorOptions = { smoothingPasses: 3, simplifyTolerance: 0.2 };
+const SMOOTHING_PASSES = 3;
+const SIMPLIFY_TOLERANCE_PX = 0.2;
 
 export interface VectorData {
   /** Smoothed chain points as x,y pairs in image pixels. */
@@ -55,13 +49,7 @@ export interface VectorData {
   regionRingOffsets: Int32Array;
 }
 
-export function vectorize(
-  labels: Int32Array,
-  width: number,
-  height: number,
-  regionCount: number,
-  options: VectorOptions = DEFAULT_VECTOR_OPTIONS,
-): VectorData {
+export function vectorize(labels: Int32Array, width: number, height: number, regionCount: number): VectorData {
   const vertexWidth = width + 1;
   const horizontalEdgeCount = width * (height + 1);
   const edgeCount = horizontalEdgeCount + vertexWidth * height;
@@ -188,7 +176,7 @@ export function vectorize(
 
   const chainCount = chainLeft.length;
   rawOffsets.push(rawPoints.length / POINT_STRIDE);
-  const { points, offsets } = smoothChains(rawPoints, rawOffsets, chainClosed, chainCount, options);
+  const { points, offsets } = smoothChains(rawPoints, rawOffsets, chainClosed, chainCount);
 
   // Rings: walk each region's boundary keeping the region on the left.
   const regionEntries: number[][] = Array.from({ length: regionCount }, () => []);
@@ -251,7 +239,6 @@ function smoothChains(
   rawOffsets: number[],
   closedFlags: number[],
   chainCount: number,
-  options: VectorOptions,
 ): { points: Float32Array; offsets: Int32Array } {
   const out: number[] = [];
   const offsets = new Int32Array(chainCount + 1);
@@ -266,8 +253,8 @@ function smoothChains(
       ys[i] = rawPoints[(start + i) * POINT_STRIDE + 1];
     }
     const closed = closedFlags[c] === 1;
-    smoothPolyline(xs, ys, closed, options.smoothingPasses);
-    const keep = simplifyPolyline(xs, ys, closed, options.simplifyTolerance);
+    smoothPolyline(xs, ys, closed);
+    const keep = simplifyPolyline(xs, ys, closed);
     for (let i = 0; i < count; i++) if (keep[i]) out.push(xs[i], ys[i]);
   }
   offsets[chainCount] = out.length / POINT_STRIDE;
@@ -275,13 +262,13 @@ function smoothChains(
 }
 
 /** Binomial [1 2 1] smoothing; open chains keep their junction endpoints fixed. */
-function smoothPolyline(xs: Float64Array, ys: Float64Array, closed: boolean, passes: number): void {
+function smoothPolyline(xs: Float64Array, ys: Float64Array, closed: boolean): void {
   const n = xs.length;
   const minPoints = 3;
   if (n < minPoints) return;
   const tx = new Float64Array(n);
   const ty = new Float64Array(n);
-  for (let pass = 0; pass < passes; pass++) {
+  for (let pass = 0; pass < SMOOTHING_PASSES; pass++) {
     for (let i = 0; i < n; i++) {
       if (!closed && (i === 0 || i === n - 1)) {
         tx[i] = xs[i];
@@ -299,22 +286,16 @@ function smoothPolyline(xs: Float64Array, ys: Float64Array, closed: boolean, pas
 }
 
 /** Douglas-Peucker. Returns a keep flag per point. */
-function simplifyPolyline(xs: Float64Array, ys: Float64Array, closed: boolean, tolerance: number): Uint8Array {
+function simplifyPolyline(xs: Float64Array, ys: Float64Array, closed: boolean): Uint8Array {
   const n = xs.length;
   const keep = new Uint8Array(n);
   if (n === 0) return keep;
   keep[0] = 1;
   keep[n - 1] = 1;
   // A closed loop is split at its midpoint so both halves have distinct endpoints.
-  const ranges: [number, number][] =
-    closed && n > 2
-      ? [
-          [0, n >> 1],
-          [n >> 1, n - 1],
-        ]
-      : [[0, n - 1]];
+  const ranges: [number, number][] = closed && n > 2 ? [[0, n >> 1], [n >> 1, n - 1]] : [[0, n - 1]];
   if (closed) keep[n >> 1] = 1;
-  const toleranceSq = tolerance * tolerance;
+  const toleranceSq = SIMPLIFY_TOLERANCE_PX * SIMPLIFY_TOLERANCE_PX;
   const stack = [...ranges];
   while (stack.length > 0) {
     const [a, b] = stack.pop()!;

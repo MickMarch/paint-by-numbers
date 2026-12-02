@@ -6,6 +6,7 @@ import { BACKUP_ACCEPT } from '../storage/backup';
 import { loadThumbnail, type ProjectMeta } from '../storage/projects';
 import { isIos, isStandalone } from '../pwa/useInstallPrompt';
 import { InstallBanner } from './InstallBanner';
+import { RemakeDialog, type RemakeMode } from './RemakeDialog';
 import { SafetyPanel } from './SafetyPanel';
 
 const IMAGE_ACCEPT = 'image/*';
@@ -19,7 +20,8 @@ interface GalleryScreenProps {
   onChoosePhoto(file: File): void;
   onDailyPhoto(preview: DailyPreview): void;
   onOpen(id: string): void;
-  onRemake(id: string): void;
+  onRemake(id: string, mode: RemakeMode): void;
+  onSaveImage(id: string): void;
   onPrint(id: string): void;
   onDelete(id: string): void;
   lastBackupAt: number | null;
@@ -59,6 +61,7 @@ export function GalleryScreen(props: GalleryScreenProps) {
   const { projects } = props;
   const thumbnails = useThumbnailUrls(projects);
   const restoreInputRef = useRef<HTMLInputElement>(null);
+  const [remakeTarget, setRemakeTarget] = useState<ProjectMeta | null>(null);
   const handleRestoreInput = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) props.onRestore(file);
@@ -155,11 +158,14 @@ export function GalleryScreen(props: GalleryScreenProps) {
               </span>
             </button>
             <div className="card-actions">
-              <button type="button" className="link-button" onClick={() => props.onRemake(project.id)}>
+              <button type="button" className="link-button" onClick={() => setRemakeTarget(project)}>
                 Remake
               </button>
               <button type="button" className="link-button" onClick={() => props.onPrint(project.id)}>
                 Print
+              </button>
+              <button type="button" className="link-button" onClick={() => props.onSaveImage(project.id)}>
+                Save
               </button>
               <button type="button" className="link-button danger" onClick={() => handleDelete(project)}>
                 Delete
@@ -168,6 +174,16 @@ export function GalleryScreen(props: GalleryScreenProps) {
           </article>
         ))}
       </div>
+      {remakeTarget && (
+        <RemakeDialog
+          project={remakeTarget}
+          onChoose={(mode) => {
+            setRemakeTarget(null);
+            props.onRemake(remakeTarget.id, mode);
+          }}
+          onClose={() => setRemakeTarget(null)}
+        />
+      )}
       <p className="app-version">
         Version {__APP_VERSION__}
         {IS_DEV_CHANNEL && ' (dev build)'}

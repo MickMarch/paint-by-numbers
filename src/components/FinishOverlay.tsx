@@ -12,11 +12,12 @@ interface FinishOverlayProps {
   puzzle: Puzzle;
   name: string;
   onAdmire(): void;
+  onSaveImage(): void;
   onGallery(): void;
 }
 
 /** Celebration shown once when the last area is painted. Confetti uses every color in the painting. */
-export function FinishOverlay({ puzzle, name, onAdmire, onGallery }: FinishOverlayProps) {
+export function FinishOverlay({ puzzle, name, onAdmire, onSaveImage, onGallery }: FinishOverlayProps) {
   const colors = useMemo(
     () => Array.from({ length: puzzle.colorCount }, (_, i) => paletteHex(puzzle.palette, i)),
     [puzzle],
@@ -43,6 +44,9 @@ export function FinishOverlay({ puzzle, name, onAdmire, onGallery }: FinishOverl
         <div className="finish-actions">
           <button type="button" className="button" onClick={onAdmire}>
             Admire it
+          </button>
+          <button type="button" className="button" onClick={onSaveImage}>
+            Save image
           </button>
           <button type="button" className="button primary" onClick={onGallery}>
             Back to gallery

@@ -61,7 +61,9 @@ async function requestPersistentStorage(): Promise<void> {
   }
 }
 
-export async function createProject(
+async function writeFreshProject(
+  id: string,
+  createdAt: number,
   name: string,
   photo: Blob,
   puzzle: Puzzle,
@@ -69,13 +71,11 @@ export async function createProject(
   resolution: number,
   credit?: PhotoCredit,
 ): Promise<LoadedProject> {
-  const id = crypto.randomUUID();
-  const now = Date.now();
   const meta: ProjectMeta = {
     id,
     name,
-    createdAt: now,
-    updatedAt: now,
+    createdAt,
+    updatedAt: Date.now(),
     percent: 0,
     width: puzzle.width,
     height: puzzle.height,
@@ -94,6 +94,31 @@ export async function createProject(
   ]);
   void requestPersistentStorage();
   return { meta, data, progress };
+}
+
+export function createProject(
+  name: string,
+  photo: Blob,
+  puzzle: Puzzle,
+  settings: TuningSettings,
+  resolution: number,
+  credit?: PhotoCredit,
+): Promise<LoadedProject> {
+  return writeFreshProject(crypto.randomUUID(), Date.now(), name, photo, puzzle, settings, resolution, credit);
+}
+
+/** Overwrites a painting with a new puzzle, clearing its progress but keeping its id and creation date. */
+export async function replaceProject(
+  id: string,
+  name: string,
+  photo: Blob,
+  puzzle: Puzzle,
+  settings: TuningSettings,
+  resolution: number,
+  credit?: PhotoCredit,
+): Promise<LoadedProject> {
+  const existing = await dbGet<ProjectMeta>(STORES.meta, id);
+  return writeFreshProject(id, existing?.createdAt ?? Date.now(), name, photo, puzzle, settings, resolution, credit);
 }
 
 export async function listProjects(): Promise<ProjectMeta[]> {

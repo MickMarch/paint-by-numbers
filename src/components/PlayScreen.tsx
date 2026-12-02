@@ -12,6 +12,7 @@ import { FinishOverlay } from './FinishOverlay';
 import { HintIcon } from './HintIcon';
 import { BoardView } from './BoardView';
 import { Palette } from './Palette';
+import { SaveImageDialog } from './SaveImageDialog';
 
 const PERCENT = 100;
 const NOTICE_MS = 2200;
@@ -65,6 +66,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
   const [hintRequest, setHintRequest] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [showFinish, setShowFinish] = useState(false);
+  const [showSave, setShowSave] = useState(false);
   const [fitRequest, setFitRequest] = useState(0);
   const [burst, setBurst] = useState<ColorBurst | null>(null);
   const [fastPlacement, setFastPlacement] = useState(preferences.fastPlacement);
@@ -165,6 +167,11 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
               <HintIcon />
             </button>
           )}
+          {isComplete && (
+            <button type="button" className="button" onClick={() => setShowSave(true)}>
+              Save image
+            </button>
+          )}
           {canPeek && (
             <button
               type="button"
@@ -219,6 +226,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
             puzzle={puzzle}
             name={project.meta.name}
             onAdmire={() => setShowFinish(false)}
+            onSaveImage={() => setShowSave(true)}
             onGallery={onExit}
           />
         )}
@@ -233,6 +241,9 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
             onPiecePointerDown={isBeads ? startDrag : undefined}
           />
         </footer>
+      )}
+      {showSave && (
+        <SaveImageDialog name={project.meta.name} puzzle={puzzle} filled={filled} onClose={() => setShowSave(false)} />
       )}
       {carried && (
         <span

@@ -3,6 +3,8 @@ import { DesignScreen } from './components/DesignScreen';
 import { GalleryScreen } from './components/GalleryScreen';
 import { PlayScreen } from './components/PlayScreen';
 import { PrintKitScreen } from './components/PrintKitScreen';
+import type { RemakeMode } from './components/RemakeDialog';
+import { SaveImageDialog } from './components/SaveImageDialog';
 import { PuzzleEngine } from './engine/client';
 import {
   DEFAULT_BEAD_SHORT_SIDE,
@@ -25,6 +27,7 @@ import {
   listProjects,
   loadProject,
   projectNameFromFile,
+  replaceProject,
   type LoadedProject,
   type ProjectMeta,
 } from './storage/projects';
@@ -46,6 +49,8 @@ interface Draft {
   photo: Blob;
   name: string;
   credit?: PhotoCredit;
+  /** Set when a remake should overwrite this painting instead of adding a new one. */
+  replaceId?: string;
 }
 
 /** Gives a surprise painting its random theme once, when it is saved, so the design preview never shows it. */
@@ -91,6 +96,7 @@ export default function App() {
   const [settings, setSettings] = useState<TuningSettings>(DEFAULT_SETTINGS);
   const [activeProject, setActiveProject] = useState<LoadedProject | null>(null);
   const [printProject, setPrintProject] = useState<LoadedProject | null>(null);
+  const [saveProject, setSaveProject] = useState<LoadedProject | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fetchingDaily, setFetchingDaily] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState(preferences.lastBackupAt);
@@ -112,17 +118,11 @@ export default function App() {
     void refreshProjects();
   }, []);
 
-  const startDraft = (
-    photo: Blob,
-    name: string,
-    draftSettings: TuningSettings,
-    draftResolution: number,
-    credit?: PhotoCredit,
-  ) => {
+  const startDraft = (nextDraft: Draft, draftSettings: TuningSettings, draftResolution: number) => {
     setError(null);
     setSettings(draftSettings);
     setResolution(draftResolution);
-    setDraft({ photo, name, credit });
+    setDraft(nextDraft);
   };
 
   const handleDailyPhoto = async (preview: DailyPreview) => {
@@ -130,7 +130,11 @@ export default function App() {
     setFetchingDaily(true);
     try {
       const daily = await downloadDailyPhoto(preview);
-      startDraft(daily.blob, daily.name, DEFAULT_SETTINGS, DEFAULT_WORKING_RESOLUTION, daily.credit);
+      startDraft(
+        { photo: daily.blob, name: daily.name, credit: daily.credit },
+        DEFAULT_SETTINGS,
+        DEFAULT_WORKING_RESOLUTION,
+      );
     } catch (err) {
       setError(`Could not download today's photo. Check your connection and try again. (${String(err)})`);
     } finally {
@@ -140,7 +144,7 @@ export default function App() {
 
   const handleChoosePhoto = (file: File) => {
     if (!file.type.startsWith(IMAGE_MIME_PREFIX)) return;
-    startDraft(file, projectNameFromFile(file), DEFAULT_SETTINGS, DEFAULT_WORKING_RESOLUTION);
+    startDraft({ photo: file, name: projectNameFromFile(file) }, DEFAULT_SETTINGS, DEFAULT_WORKING_RESOLUTION);
   };
 
   const handleOpen = async (id: string) => {
@@ -149,11 +153,18 @@ export default function App() {
     else setError('That painting could not be opened.');
   };
 
-  const handleRemake = async (id: string) => {
+  const handleRemake = async (id: string, mode: RemakeMode) => {
     const project = await loadProject(id);
     if (!project) return;
     const { photo, settings, resolution, credit } = project.data;
-    startDraft(photo, project.meta.name, settings, resolution, credit);
+    const replaceId = mode === 'replace' ? id : undefined;
+    startDraft({ photo, name: project.meta.name, credit, replaceId }, settings, resolution);
+  };
+
+  const handleSaveImage = async (id: string) => {
+    const project = await loadProject(id);
+    if (project) setSaveProject(project);
+    else setError('That painting could not be opened.');
   };
 
   const handlePrint = async (id: string) => {
@@ -171,7 +182,10 @@ export default function App() {
     if (!draft) return;
     try {
       const finalPuzzle = withSurpriseColors(puzzle, settings);
-      const project = await createProject(draft.name, draft.photo, finalPuzzle, settings, resolution, draft.credit);
+      const { name, photo, credit, replaceId } = draft;
+      const project = replaceId
+        ? await replaceProject(replaceId, name, photo, finalPuzzle, settings, resolution, credit)
+        : await createProject(name, photo, finalPuzzle, settings, resolution, credit);
       setDraft(null);
       setActiveProject(project);
     } catch (err) {
@@ -252,21 +266,32 @@ export default function App() {
   }
 
   return (
-    <GalleryScreen
-      projects={projects}
-      error={error}
-      loadingPhoto={draft !== null || fetchingDaily}
-      onChoosePhoto={handleChoosePhoto}
-      onDailyPhoto={handleDailyPhoto}
-      onOpen={handleOpen}
-      onRemake={handleRemake}
-      onPrint={handlePrint}
-      onDelete={handleDelete}
-      lastBackupAt={lastBackupAt}
-      backupBusy={backupBusy}
-      backupMessage={backupMessage}
-      onBackup={handleBackup}
-      onRestore={handleRestore}
-    />
+    <>
+      <GalleryScreen
+        projects={projects}
+        error={error}
+        loadingPhoto={draft !== null || fetchingDaily}
+        onChoosePhoto={handleChoosePhoto}
+        onDailyPhoto={handleDailyPhoto}
+        onOpen={handleOpen}
+        onRemake={handleRemake}
+        onPrint={handlePrint}
+        onDelete={handleDelete}
+        lastBackupAt={lastBackupAt}
+        backupBusy={backupBusy}
+        backupMessage={backupMessage}
+        onBackup={handleBackup}
+        onRestore={handleRestore}
+        onSaveImage={handleSaveImage}
+      />
+      {saveProject && (
+        <SaveImageDialog
+          name={saveProject.meta.name}
+          puzzle={saveProject.data.puzzle}
+          filled={saveProject.progress.filled}
+          onClose={() => setSaveProject(null)}
+        />
+      )}
+    </>
   );
 }

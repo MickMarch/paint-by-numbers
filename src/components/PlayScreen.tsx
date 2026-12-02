@@ -9,6 +9,7 @@ import type { LoadedProject, ProjectProgress } from '../storage/projects';
 import type { BoardHandle } from './boardViewProps';
 import { Confetti, CONFETTI_LIFETIME_MS } from './Confetti';
 import { FinishOverlay } from './FinishOverlay';
+import { HintIcon } from './HintIcon';
 import { BoardView } from './BoardView';
 import { Palette } from './Palette';
 
@@ -155,11 +156,13 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
           {!isComplete && (
             <button
               type="button"
-              className="button"
+              className="hint-button"
+              aria-label="Hint"
+              title="Hint: show an area of this color"
               disabled={selectedColor === null}
               onClick={() => setHintRequest((count) => count + 1)}
             >
-              Hint
+              <HintIcon />
             </button>
           )}
           {canPeek && (

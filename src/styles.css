@@ -1255,3 +1255,58 @@ body,
 .finish-theme {
   margin-top: 0;
 }
+
+/* Hint: a round bulb button that stands apart from the text buttons. */
+:root {
+  --hint-bg: #fde68a;
+  --hint-border: #f2c94c;
+  --hint-ink: #7a4b00;
+  --hint-size: 40px;
+}
+
+.hint-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--hint-size);
+  height: var(--hint-size);
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--hint-border);
+  background: var(--hint-bg);
+  color: var(--hint-ink);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+  cursor: pointer;
+}
+
+.hint-button:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.hint-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.hint-icon {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hint-bulb,
+.hint-base {
+  stroke-width: 1.7;
+}
+
+.hint-bulb {
+  fill: rgb(255 255 255 / 0.55);
+}
+
+.hint-lens,
+.hint-handle {
+  stroke-width: 1.5;
+}

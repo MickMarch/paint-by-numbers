@@ -1458,3 +1458,45 @@ body,
 .dialog-save {
   width: 100%;
 }
+
+/* Kid mode: the hint button turns into a child figure in its own colors. */
+:root {
+  --kid-bg: #fbcfe8;
+  --kid-border: #f472b6;
+  --kid-ink: #9d174d;
+  --hold-ring: #4f46e5;
+  --hold-ring-width: 5px;
+}
+
+.hint-button.is-kid {
+  border-color: var(--kid-border);
+  background: var(--kid-bg);
+  color: var(--kid-ink);
+}
+
+.hint-button {
+  touch-action: none;
+}
+
+/* A ring grows around the button while it is held, reaching full size as kid mode switches. */
+.hint-button.is-holding {
+  animation: hold-ring var(--kid-hold-ms) linear forwards;
+}
+
+@keyframes hold-ring {
+  from {
+    box-shadow: 0 0 0 0 var(--hold-ring);
+  }
+  to {
+    box-shadow: 0 0 0 var(--hold-ring-width) var(--hold-ring);
+  }
+}
+
+.kid-head {
+  fill: rgb(255 255 255 / 0.55);
+  stroke-width: 1.6;
+}
+
+.kid-body {
+  stroke-width: 1.8;
+}

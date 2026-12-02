@@ -2,14 +2,17 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { materialInfo } from '../engine/materials';
 import type { Puzzle } from '../engine/pipeline';
 import { useAutosave } from '../hooks/useAutosave';
+import { useLongPress } from '../hooks/useLongPress';
 import { usePieceDrag } from '../hooks/usePieceDrag';
 import { paletteHex } from '../render/colorUtils';
+import { speak } from '../render/speech';
 import { preferences } from '../storage/preferences';
 import type { LoadedProject, ProjectProgress } from '../storage/projects';
 import type { BoardHandle } from './boardViewProps';
 import { Confetti, CONFETTI_LIFETIME_MS } from './Confetti';
 import { FinishOverlay } from './FinishOverlay';
 import { HintIcon } from './HintIcon';
+import { KidIcon } from './KidIcon';
 import { BoardView } from './BoardView';
 import { Palette } from './Palette';
 import { SaveImageDialog } from './SaveImageDialog';
@@ -18,6 +21,10 @@ const PERCENT = 100;
 const NOTICE_MS = 2200;
 const NO_HINT_NOTICE = 'Every area of this color is painted.';
 const COLOR_DONE_CONFETTI = 36;
+/** Holding the hint button this long switches kid mode on or off. */
+const KID_MODE_HOLD_MS = 3000;
+const KID_MODE_ON_NOTICE = 'Kid mode on: numbers are read aloud and the next area is outlined.';
+const KID_MODE_OFF_NOTICE = 'Kid mode off.';
 
 interface ColorBurst {
   id: number;
@@ -70,6 +77,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
   const [fitRequest, setFitRequest] = useState(0);
   const [burst, setBurst] = useState<ColorBurst | null>(null);
   const [fastPlacement, setFastPlacement] = useState(preferences.fastPlacement);
+  const [kidMode, setKidMode] = useState(preferences.kidMode);
   const boardRef = useRef<BoardHandle>(null);
   const noticeTimerRef = useRef(0);
   const burstTimerRef = useRef(0);
@@ -135,7 +143,16 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
     }
   };
 
-  const handleSelect = (color: number) => setProgress({ ...progressRef.current, selectedColor: color });
+  const handleSelect = (color: number) => {
+    setProgress({ ...progressRef.current, selectedColor: color });
+    if (kidMode) speak(String(color + 1));
+  };
+  const toggleKidMode = () => {
+    preferences.setKidMode(!kidMode);
+    setKidMode(!kidMode);
+    showNotice(kidMode ? KID_MODE_OFF_NOTICE : KID_MODE_ON_NOTICE);
+  };
+  const hintPress = useLongPress(KID_MODE_HOLD_MS, toggleKidMode, () => setHintRequest((count) => count + 1));
   const handleHintResult = (found: boolean) => {
     if (!found) showNotice(isBeads ? `Every one of these ${material.unit} is placed.` : NO_HINT_NOTICE);
   };
@@ -158,13 +175,15 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
           {!isComplete && (
             <button
               type="button"
-              className="hint-button"
-              aria-label="Hint"
-              title="Hint: show an area of this color"
+              className={`hint-button${kidMode ? ' is-kid' : ''}${hintPress.holding ? ' is-holding' : ''}`}
+              aria-label={kidMode ? 'Hint, kid mode on' : 'Hint'}
+              aria-pressed={kidMode}
+              title="Hint: show an area of this color. Hold for 3 seconds to switch kid mode."
+              style={{ '--kid-hold-ms': `${KID_MODE_HOLD_MS}ms` } as CSSProperties}
               disabled={selectedColor === null}
-              onClick={() => setHintRequest((count) => count + 1)}
+              {...hintPress.handlers}
             >
-              <HintIcon />
+              {kidMode ? <KidIcon /> : <HintIcon />}
             </button>
           )}
           {isComplete && (
@@ -211,6 +230,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
           fitRequest={fitRequest}
           handleRef={boardRef}
           fastPlacement={fastPlacement}
+          kidMode={kidMode}
         />
         {burst && (
           <Confetti

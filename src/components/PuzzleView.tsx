@@ -18,6 +18,8 @@ const HINT_PULSE_PERIOD_MS = 600;
 const HINT_STROKE_SCREEN_PX = 4;
 const HINT_COLOR = '#4f46e5';
 const HINT_MIN_ALPHA = 0.35;
+/** Kid mode's always-on outline is a little thinner than a hint's. */
+const KID_STROKE_SCREEN_PX = 3;
 const NO_REGION = -1;
 
 const DEFAULT_BRUSH_HEX = '#4f46e5';
@@ -61,6 +63,23 @@ export function PuzzleView(props: Omit<BoardViewProps<PaintPuzzle>, 'handleRef' 
     container.dataset.cursor = paintable ? CURSOR_PAINT : CURSOR_PAN;
   };
 
+  /** Unpainted area of the selected color whose number is nearest the given image point. */
+  const nearestPaintable = (center: Point): number => {
+    const { puzzle, filled, highlightColor } = propsRef.current;
+    if (highlightColor === null) return NO_REGION;
+    let best = NO_REGION;
+    let bestDistance = Infinity;
+    for (let r = 0; r < puzzle.regionCount; r++) {
+      if (filled[r] || puzzle.regionColor[r] !== highlightColor) continue;
+      const distance = Math.hypot(puzzle.anchorX[r] - center.x, puzzle.anchorY[r] - center.y);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = r;
+      }
+    }
+    return best;
+  };
+
   const draw = () => {
     frameRef.current = 0;
     const canvas = canvasRef.current;
@@ -99,16 +118,21 @@ export function PuzzleView(props: Omit<BoardViewProps<PaintPuzzle>, 'handleRef' 
           ctx.fill(path);
         }
         if (layers.borders) {
-          const screenWidth = Math.min(
-            MAX_BORDER_SCREEN_PX,
-            Math.max(MIN_BORDER_SCREEN_PX, BORDER_IMAGE_PX * t.scale),
-          );
+          const screenWidth = Math.min(MAX_BORDER_SCREEN_PX, Math.max(MIN_BORDER_SCREEN_PX, BORDER_IMAGE_PX * t.scale));
           ctx.lineWidth = screenWidth / t.scale;
           ctx.lineJoin = 'round';
           ctx.lineCap = 'round';
           ctx.strokeStyle = OUTLINE_COLOR;
           ctx.stroke(layers.borders);
         }
+      }
+      const kidRegion =
+        propsRef.current.kidMode && mode === 'puzzle' ? nearestPaintable(controller.viewCenter()) : NO_REGION;
+      if (kidRegion !== NO_REGION) {
+        ctx.lineWidth = KID_STROKE_SCREEN_PX / t.scale;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = HINT_COLOR;
+        ctx.stroke(sceneRef.current!.regionPath(kidRegion));
       }
       const hint = hintRef.current;
       const elapsed = performance.now() - hint.startedAt;
@@ -192,19 +216,9 @@ export function PuzzleView(props: Omit<BoardViewProps<PaintPuzzle>, 'handleRef' 
   useEffect(() => {
     if (!props.hintRequest) return;
     const controller = controllerRef.current;
-    const { puzzle, filled, highlightColor, onHintResult } = propsRef.current;
+    const { puzzle, highlightColor, onHintResult } = propsRef.current;
     if (!controller || highlightColor === null) return;
-    const center = controller.viewCenter();
-    let best = NO_REGION;
-    let bestDistance = Infinity;
-    for (let r = 0; r < puzzle.regionCount; r++) {
-      if (filled[r] || puzzle.regionColor[r] !== highlightColor) continue;
-      const distance = Math.hypot(puzzle.anchorX[r] - center.x, puzzle.anchorY[r] - center.y);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = r;
-      }
-    }
+    const best = nearestPaintable(controller.viewCenter());
     onHintResult?.(best !== NO_REGION);
     if (best === NO_REGION) return;
     // Hints pan to the area at the user's current zoom.
@@ -227,7 +241,7 @@ export function PuzzleView(props: Omit<BoardViewProps<PaintPuzzle>, 'handleRef' 
     layersRef.current = { fills: scene.buildFillGroups(state), borders: scene.buildBorderPath(state) };
     scheduleDraw();
     updateCursor();
-  }, [scene, props.filled, props.mode, props.highlightColor]);
+  }, [scene, props.filled, props.mode, props.highlightColor, props.kidMode]);
 
   useEffect(scheduleDraw, [props.original]);
 

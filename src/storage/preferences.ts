@@ -5,6 +5,7 @@ const KEYS = {
   lastBackupAt: `${PREFERENCE_PREFIX}lastBackupAt`,
   installHintDismissedAt: `${PREFERENCE_PREFIX}installHintDismissedAt`,
   fastPlacement: `${PREFERENCE_PREFIX}fastPlacement`,
+  kidMode: `${PREFERENCE_PREFIX}kidMode`,
 } as const;
 
 const ENABLED = 1;
@@ -35,4 +36,6 @@ export const preferences = {
   dismissInstallHint: () => writeNumber(KEYS.installHintDismissedAt, Date.now()),
   fastPlacement: () => readNumber(KEYS.fastPlacement) === ENABLED,
   setFastPlacement: (enabled: boolean) => writeNumber(KEYS.fastPlacement, enabled ? ENABLED : DISABLED),
+  kidMode: () => readNumber(KEYS.kidMode) === ENABLED,
+  setKidMode: (enabled: boolean) => writeNumber(KEYS.kidMode, enabled ? ENABLED : DISABLED),
 };

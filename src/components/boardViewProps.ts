@@ -28,6 +28,8 @@ export interface BoardViewProps<P extends Puzzle = Puzzle> {
   /** Incrementing this zooms out to show the whole picture. */
   fitRequest?: number;
   handleRef?: Ref<BoardHandle>;
+  /** Paint boards: always outlines the paintable area of highlightColor nearest the middle of the view. */
+  kidMode?: boolean;
   /** Bead boards: drags that start on a matching spot place beads along the path. */
   fastPlacement?: boolean;
 }

@@ -12,8 +12,6 @@ import { labelComponents, mergeRegions } from './segment';
 import { vectorTransferables, vectorize, type VectorData } from './vectorize';
 
 const RGBA_STRIDE = 4;
-/** Merging thin regions can leave merged results still thin, so it repeats a few times. */
-const MAX_THIN_MERGE_PASSES = 4;
 
 interface PuzzleBase {
   width: number;
@@ -38,11 +36,9 @@ interface PuzzleBase {
   surpriseTheme?: string;
 }
 
-/** Outlined regions. Older saved paintings have no `kind`. Stained glass is the same with thick lead lines. */
+/** Outlined regions. Older saved paintings have no `kind`. */
 export interface PaintPuzzle extends PuzzleBase {
-  kind?: 'paint' | 'glass';
-  /** Lead line width in image pixels; set only for stained glass. */
-  leadWidth?: number;
+  kind?: 'paint';
   /** Shared smoothed borders and per-region rings for resolution-independent rendering. */
   vector: VectorData;
 }
@@ -56,13 +52,23 @@ export interface BeadPuzzle extends PuzzleBase {
 
 export type Puzzle = PaintPuzzle | BeadPuzzle;
 
-export function buildPuzzle(rgba: Uint8ClampedArray, width: number, height: number, options: PuzzleOptions): Puzzle {
+export function buildPuzzle(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  options: PuzzleOptions,
+): Puzzle {
   return options.kind === 'beads'
     ? buildBeadPuzzle(rgba, width, height, options)
     : buildPaintPuzzle(rgba, width, height, options);
 }
 
-function buildPaintPuzzle(rgba: Uint8ClampedArray, width: number, height: number, options: PuzzleOptions): PaintPuzzle {
+function buildPaintPuzzle(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  options: PuzzleOptions,
+): PaintPuzzle {
   const size = width * height;
   const blurred = boxBlur(rgba, width, height, options.blurRadius);
 
@@ -90,17 +96,15 @@ function buildPaintPuzzle(rgba: Uint8ClampedArray, width: number, height: number
   let dist = distanceToRegionEdge(components.labels, width, height);
   let anchors = findLabelAnchors(components.labels, components.count, dist, width);
 
-  for (let pass = 0; pass < MAX_THIN_MERGE_PASSES; pass++) {
-    const tooThin = new Uint8Array(components.count);
-    let thinCount = 0;
-    for (let c = 0; c < components.count; c++) {
-      if (anchors.radius[c] < options.minRadius) {
-        tooThin[c] = 1;
-        thinCount++;
-      }
+  const tooThin = new Uint8Array(components.count);
+  let thinCount = 0;
+  for (let c = 0; c < components.count; c++) {
+    if (anchors.radius[c] < options.minRadius) {
+      tooThin[c] = 1;
+      thinCount++;
     }
-    // A lone region (the whole picture) cannot merge anywhere.
-    if (thinCount === 0 || components.count < 2) break;
+  }
+  if (thinCount > 0) {
     colorIndex = mergeRegions(width, height, centers, components, tooThin, options.minArea);
     components = labelComponents(colorIndex, width, height);
     dist = distanceToRegionEdge(components.labels, width, height);
@@ -126,10 +130,8 @@ function buildPaintPuzzle(rgba: Uint8ClampedArray, width: number, height: number
 
   const vector = vectorize(components.labels, width, height, components.count);
 
-  const isGlass = options.kind === 'glass';
   return {
-    kind: isGlass ? 'glass' : 'paint',
-    ...(isGlass && { leadWidth: options.leadWidth }),
+    kind: 'paint',
     vector,
     width,
     height,

@@ -36,31 +36,9 @@ export const KMEANS_SEED = 0x2f6b1d3a;
 
 export const PIXELS_PER_MEGAPIXEL = 1_000_000;
 
-/** Paint fills outlined regions, glass is paint with thick lead lines, beads fill a square grid. */
-export type PuzzleKind = 'paint' | 'glass' | 'beads';
+/** Paint fills outlined regions; beads fill a square grid one cell at a time. */
+export type PuzzleKind = 'paint' | 'beads';
 export const DEFAULT_PUZZLE_KIND: PuzzleKind = 'paint';
-
-export function isRegionKind(kind: PuzzleKind): boolean {
-  return kind !== 'beads';
-}
-
-export interface LeadOption {
-  label: string;
-  /** Lead width as a share of the picture's long side. */
-  ofLongSide: number;
-}
-
-export const LEAD_OPTIONS: readonly LeadOption[] = [
-  { label: 'Thin', ofLongSide: 0.004 },
-  { label: 'Medium', ofLongSide: 0.007 },
-  { label: 'Bold', ofLongSide: 0.011 },
-];
-export const DEFAULT_LEAD_STEP = 1;
-/**
- * Glass pieces narrower than this many lead widths are merged into a neighbor, so each
- * piece keeps visible glass between its leads on both sides.
- */
-export const GLASS_MIN_RADIUS_OF_LEAD = 1.25;
 
 /** Absorbs float error so an exact fit is not cropped by a whole bead. */
 const GRID_ROUNDING_EPSILON = 1e-6;
@@ -87,8 +65,6 @@ export interface PuzzleOptions extends EnhanceOptions {
   material: GridMaterial;
   /** Limits paint colors to one store paint line; null allows any color. */
   paintBrand: PaintBrandId | null;
-  /** Lead line width in working-image pixels for stained glass, 0 otherwise. */
-  leadWidth: number;
 }
 
 /** Photo correction applied before colors are chosen. */
@@ -107,8 +83,6 @@ export interface TuningSettings extends LookSettings {
   material?: GridMaterial;
   /** Missing or null on paintings that allow any color. */
   paintBrand?: PaintBrandId | null;
-  /** Index into LEAD_OPTIONS for stained glass. */
-  leadStep?: number;
   /** Swaps the photo's colors for a random theme with the same lightness. Digital only, so no paint brand. */
   surprise?: boolean;
   colorCount: number;
@@ -151,20 +125,14 @@ export function matchLookPreset(settings: LookSettings): string {
 export function resolvePuzzleOptions(width: number, height: number, settings: TuningSettings): PuzzleOptions {
   const megapixels = (width * height) / PIXELS_PER_MEGAPIXEL;
   const levelIndex = Math.min(Math.max(settings.detailLevel, 1), DETAIL_MIN_AREA_PER_MEGAPIXEL.length) - 1;
-  const kind = settings.kind ?? DEFAULT_PUZZLE_KIND;
-  const lead = LEAD_OPTIONS[settings.leadStep ?? DEFAULT_LEAD_STEP] ?? LEAD_OPTIONS[DEFAULT_LEAD_STEP];
-  const leadWidth = kind === 'glass' ? lead.ofLongSide * Math.max(width, height) : 0;
-  const minRadius = MIN_REGION_RADIUS_PX * Math.sqrt(megapixels);
   return {
-    kind,
-    leadWidth,
+    kind: settings.kind ?? DEFAULT_PUZZLE_KIND,
     beadShortSide: settings.beadShortSide ?? DEFAULT_BEAD_SHORT_SIDE,
     material: materialInfo(settings.material).id,
-    // Store paints apply to painted canvases only; surprise colors and glass are digital.
-    paintBrand: settings.surprise || kind !== 'paint' ? null : (paintBrand(settings.paintBrand)?.id ?? null),
+    paintBrand: settings.surprise ? null : (paintBrand(settings.paintBrand)?.id ?? null),
     colorCount: settings.colorCount,
     minArea: Math.max(1, Math.round(DETAIL_MIN_AREA_PER_MEGAPIXEL[levelIndex] * megapixels)),
-    minRadius: Math.max(minRadius, leadWidth * GLASS_MIN_RADIUS_OF_LEAD),
+    minRadius: MIN_REGION_RADIUS_PX * Math.sqrt(megapixels),
     blurRadius: settings.blurRadius,
     whiteBalance: settings.autoColorStep / ENHANCE_STEPS,
     temperature: settings.temperatureStep * LAB_SHIFT_PER_STEP,

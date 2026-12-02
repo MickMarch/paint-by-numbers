@@ -5,16 +5,13 @@ import {
   COLOR_COUNT_MAX,
   COLOR_COUNT_MIN,
   CUSTOM_DIFFICULTY_ID,
-  DEFAULT_LEAD_STEP,
   DEFAULT_PUZZLE_KIND,
   DETAIL_MIN_AREA_PER_MEGAPIXEL,
   DIFFICULTY_LEVELS,
   ENHANCE_STEPS,
   LOOK_PRESETS,
   SHIFT_STEPS,
-  LEAD_OPTIONS,
   WORKING_RESOLUTIONS,
-  isRegionKind,
   matchDifficulty,
   matchLookPreset,
   type PuzzleKind,
@@ -30,16 +27,13 @@ import { usePuzzleBuild } from '../hooks/usePuzzleBuild';
 import { BoardView } from './BoardView';
 import { LookStrip } from './LookStrip';
 
-type SliderKey = Exclude<
-  keyof TuningSettings,
-  'kind' | 'beadShortSide' | 'material' | 'paintBrand' | 'surprise' | 'leadStep'
->;
+type SliderKey = Exclude<keyof TuningSettings, 'kind' | 'beadShortSide' | 'material' | 'paintBrand' | 'surprise'>;
 
-/** Sliders marked regionOnly shape outlined regions and do nothing for bead grids. */
-const SLIDERS: { key: SliderKey; label: string; min: number; max: number; regionOnly?: boolean }[] = [
+/** Sliders marked paintOnly shape outlined regions and do nothing for bead grids. */
+const SLIDERS: { key: SliderKey; label: string; min: number; max: number; paintOnly?: boolean }[] = [
   { key: 'colorCount', label: 'Colors', min: COLOR_COUNT_MIN, max: COLOR_COUNT_MAX },
-  { key: 'detailLevel', label: 'Detail', min: 1, max: DETAIL_MIN_AREA_PER_MEGAPIXEL.length, regionOnly: true },
-  { key: 'blurRadius', label: 'Smoothing', min: 0, max: BLUR_RADIUS_MAX, regionOnly: true },
+  { key: 'detailLevel', label: 'Detail', min: 1, max: DETAIL_MIN_AREA_PER_MEGAPIXEL.length, paintOnly: true },
+  { key: 'blurRadius', label: 'Smoothing', min: 0, max: BLUR_RADIUS_MAX, paintOnly: true },
   { key: 'autoColorStep', label: 'Auto color', min: 0, max: ENHANCE_STEPS },
   { key: 'temperatureStep', label: 'Temperature', min: -SHIFT_STEPS, max: SHIFT_STEPS },
   { key: 'tintStep', label: 'Tint', min: -SHIFT_STEPS, max: SHIFT_STEPS },
@@ -50,7 +44,6 @@ const COMPARE_KEYS = new Set([' ', 'Enter']);
 
 const KIND_OPTIONS: { kind: PuzzleKind; label: string }[] = [
   { kind: 'paint', label: 'Paint by numbers' },
-  { kind: 'glass', label: 'Stained glass' },
   { kind: 'beads', label: 'Pixel art' },
 ];
 
@@ -59,12 +52,6 @@ const KIND_COPY: Record<PuzzleKind, { title: string; intro: string; start: strin
     title: 'Design your painting',
     intro: 'This is how it will look when you finish. Pick a look and difficulty, then start painting.',
     start: 'Start painting',
-  },
-  glass: {
-    title: 'Design your stained glass',
-    intro:
-      'This is how it will look when every piece is colored. Small slivers join their neighbors so each piece fits between its leads.',
-    start: 'Start coloring',
   },
   beads: {
     title: 'Design your pixel art',
@@ -107,8 +94,6 @@ export function DesignScreen(props: DesignScreenProps) {
   const [comparing, setComparing] = useState(false);
 
   const kind = settings.kind ?? DEFAULT_PUZZLE_KIND;
-  const regions = isRegionKind(kind);
-  const leadStep = settings.leadStep ?? DEFAULT_LEAD_STEP;
   const info = materialInfo(settings.material);
   const material = info.id;
   // A size picked for another material may not be offered for this one.
@@ -215,27 +200,6 @@ export function DesignScreen(props: DesignScreenProps) {
             ))}
           </div>
         </div>
-
-        {kind === 'glass' && (
-          <div className="panel-section">
-            <h2>Lead lines</h2>
-            <div className="segmented" role="radiogroup" aria-label="Lead lines">
-              {LEAD_OPTIONS.map((option, step) => (
-                <button
-                  key={option.label}
-                  type="button"
-                  role="radio"
-                  aria-checked={leadStep === step}
-                  className={leadStep === step ? 'is-active' : ''}
-                  onClick={() => onSettingsChange({ ...settings, leadStep: step })}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            <p className="estimate">Bolder leads look chunkier and merge more small pieces.</p>
-          </div>
-        )}
 
         {kind === 'beads' && (
           <>
@@ -363,13 +327,13 @@ export function DesignScreen(props: DesignScreenProps) {
         <details className="panel-section advanced">
           <summary>Advanced</summary>
           <div className="controls">
-            {SLIDERS.filter((slider) => regions || !slider.regionOnly).map(({ key, label, min, max }) => (
+            {SLIDERS.filter((slider) => kind === 'paint' || !slider.paintOnly).map(({ key, label, min, max }) => (
               <label key={key}>
                 {label} <output>{settings[key]}</output>
                 <input type="range" min={min} max={max} value={settings[key]} onChange={updateSetting(key)} />
               </label>
             ))}
-            {regions && (
+            {kind === 'paint' && (
               <label>
                 Resolution
                 <select value={props.resolution} onChange={(e) => props.onResolutionChange(Number(e.target.value))}>

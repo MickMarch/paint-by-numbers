@@ -1,7 +1,6 @@
 import { materialInfo } from '../engine/materials';
 import type { BeadPuzzle, PaintPuzzle, Puzzle } from '../engine/pipeline';
 import { BeadSprites, drawBeadBoard } from './beads';
-import { drawGlassLayers, isGlass, visibleRadius } from './glass';
 import { OUTLINE_COLOR, renderUnderlay, type DisplayState } from './raster';
 import { VectorScene } from './vectorScene';
 
@@ -52,20 +51,12 @@ function createCanvas(width: number, height: number): [HTMLCanvasElement, Canvas
   return [canvas, ctx];
 }
 
-/**
- * Redraws the vector puzzle at the target size, so borders and numbers stay crisp at any
- * resolution. Numbers are drawn only in puzzle mode, and only when numbered.
- */
-export function renderPaintCanvas(
-  puzzle: PaintPuzzle,
-  state: DisplayState,
-  longSide: number,
-  numbered = true,
-): HTMLCanvasElement {
+/** Redraws the vector puzzle at the target size, so borders and numbers stay crisp at any resolution. */
+function renderPaint(puzzle: PaintPuzzle, filled: Uint8Array, longSide: number): HTMLCanvasElement {
   const { width, height } = exportDimensions(puzzle, longSide);
   const [canvas, ctx] = createCanvas(width, height);
   const scale = width / puzzle.width;
-  const { filled } = state;
+  const state: DisplayState = { filled, mode: 'puzzle', highlightColor: null };
 
   const [underlay, underlayCtx] = createCanvas(puzzle.width, puzzle.height);
   const pixels = underlayCtx.createImageData(puzzle.width, puzzle.height);
@@ -89,10 +80,7 @@ export function renderPaintCanvas(
     ctx.strokeStyle = OUTLINE_COLOR;
     ctx.stroke(borders);
   }
-  const glass = isGlass(puzzle);
-  if (glass) drawGlassLayers(ctx, puzzle, scene);
   ctx.restore();
-  if (state.mode !== 'puzzle' || !numbered) return canvas;
 
   ctx.fillStyle = LABEL_COLOR;
   ctx.textAlign = 'center';
@@ -101,8 +89,7 @@ export function renderPaintCanvas(
   let currentFontSize = 0;
   for (let region = 0; region < puzzle.regionCount; region++) {
     if (filled[region]) continue;
-    const radius = glass ? visibleRadius(puzzle, region) : puzzle.anchorRadius[region];
-    const fontSize = Math.round(Math.min(maxLabel, radius * scale * LABEL_FONT_TO_RADIUS));
+    const fontSize = Math.round(Math.min(maxLabel, puzzle.anchorRadius[region] * scale * LABEL_FONT_TO_RADIUS));
     if (fontSize < MIN_LABEL_PX) continue;
     if (fontSize !== currentFontSize) {
       ctx.font = `${fontSize}px ${LABEL_FONT_FAMILY}`;
@@ -130,9 +117,7 @@ function renderBeads(puzzle: BeadPuzzle, filled: Uint8Array, longSide: number): 
 /** The painting as it stands: painted areas in color, the rest outlined and numbered. */
 export function renderExportImage(puzzle: Puzzle, filled: Uint8Array, longSide: number): Promise<Blob> {
   const canvas =
-    puzzle.kind === 'beads'
-      ? renderBeads(puzzle, filled, longSide)
-      : renderPaintCanvas(puzzle, { filled, mode: 'puzzle', highlightColor: null }, longSide);
+    puzzle.kind === 'beads' ? renderBeads(puzzle, filled, longSide) : renderPaint(puzzle, filled, longSide);
   return new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('This device could not create the image.'))),

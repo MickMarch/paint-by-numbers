@@ -1,7 +1,5 @@
 import type { Puzzle } from '../engine/pipeline';
 import { renderBeadCanvas } from './beads';
-import { renderPaintCanvas } from './exportImage';
-import { isGlass } from './glass';
 
 const RGBA_STRIDE = 4;
 const RGB_CHANNELS = 3;
@@ -11,7 +9,6 @@ const PAPER_RGB = [244, 244, 247] as const;
 const OUTLINE_RGB = [188, 188, 196] as const;
 /** Bead grids are only a few dozen cells across, so Look thumbnails upscale them to this side. */
 const BEAD_THUMBNAIL_SIDE = 240;
-const EMPTY_FILL = new Uint8Array(0);
 
 /**
  * Nearest-neighbor render at up to maxSide pixels. With filled omitted every region
@@ -19,13 +16,6 @@ const EMPTY_FILL = new Uint8Array(0);
  */
 export function renderPuzzleCanvas(puzzle: Puzzle, maxSide: number, filled?: Uint8Array): HTMLCanvasElement {
   if (puzzle.kind === 'beads') return renderBeadCanvas(puzzle, maxSide, filled);
-  // Lead lines only exist as vectors, so glass always takes the vector path.
-  if (isGlass(puzzle)) {
-    const state = filled
-      ? { filled, mode: 'puzzle' as const, highlightColor: null }
-      : { filled: EMPTY_FILL, mode: 'preview' as const, highlightColor: null };
-    return renderPaintCanvas(puzzle, state, Math.min(maxSide, Math.max(puzzle.width, puzzle.height)), false);
-  }
   const scale = Math.min(1, maxSide / Math.max(puzzle.width, puzzle.height));
   const width = Math.max(1, Math.round(puzzle.width * scale));
   const height = Math.max(1, Math.round(puzzle.height * scale));

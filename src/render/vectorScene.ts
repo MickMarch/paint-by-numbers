@@ -78,7 +78,6 @@ function rgbKey(rgb: number[]): string {
 /** Resolution-independent geometry for one puzzle. Coordinates are image pixels. */
 export class VectorScene {
   private readonly regionPaths: Path2D[];
-  private lead: Path2D | null = null;
 
   constructor(private readonly puzzle: PaintPuzzle) {
     const data = puzzle.vector;
@@ -111,22 +110,9 @@ export class VectorScene {
     return groups;
   }
 
-  /** Every border between two regions, for stained glass leads. Built once on first use. */
-  leadPath(): Path2D {
-    if (this.lead) return this.lead;
-    const data = this.puzzle.vector;
-    const path = new Path2D();
-    for (let chain = 0; chain < data.chainCount; chain++) {
-      if (data.chainLeft[chain] === OUTSIDE || data.chainRight[chain] === OUTSIDE) continue;
-      appendChain(path, data, chain, false, true);
-    }
-    this.lead = path;
-    return path;
-  }
-
   /** Borders between two regions where at least one side is still unfilled. */
   buildBorderPath(state: DisplayState): Path2D | null {
-    if (state.mode !== 'puzzle' || this.puzzle.kind === 'glass') return null;
+    if (state.mode !== 'puzzle') return null;
     const data = this.puzzle.vector;
     const path = new Path2D();
     for (let chain = 0; chain < data.chainCount; chain++) {

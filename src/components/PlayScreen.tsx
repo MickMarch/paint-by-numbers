@@ -5,6 +5,7 @@ import { useAutosave } from '../hooks/useAutosave';
 import { useLongPress } from '../hooks/useLongPress';
 import { usePieceDrag } from '../hooks/usePieceDrag';
 import { paletteHex } from '../render/colorUtils';
+import { playChime, unlockAudio } from '../render/sounds';
 import { speak } from '../render/speech';
 import { preferences } from '../storage/preferences';
 import type { LoadedProject, ProjectProgress } from '../storage/projects';
@@ -20,7 +21,9 @@ import { SaveImageDialog } from './SaveImageDialog';
 const PERCENT = 100;
 const NOTICE_MS = 2200;
 const NO_HINT_NOTICE = 'Every area of this color is painted.';
-const COLOR_DONE_CONFETTI = 36;
+const COLOR_DONE_CONFETTI = 96;
+/** Gold flecks mixed into a finished color's confetti; the color itself appears twice as often. */
+const CONFETTI_SPARKLE = '#ffd166';
 /** Holding the hint button this long switches kid mode on or off. */
 const KID_MODE_HOLD_MS = 3000;
 const KID_MODE_ON_NOTICE = 'Kid mode on: numbers are read aloud and the next area is outlined.';
@@ -28,7 +31,7 @@ const KID_MODE_OFF_NOTICE = 'Kid mode off.';
 
 interface ColorBurst {
   id: number;
-  color: string;
+  colors: string[];
 }
 
 interface PlayScreenProps {
@@ -115,7 +118,9 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
   };
 
   const celebrateColor = (color: number) => {
-    setBurst((previous) => ({ id: (previous?.id ?? 0) + 1, color: paletteHex(puzzle.palette, color) }));
+    const hex = paletteHex(puzzle.palette, color);
+    setBurst((previous) => ({ id: (previous?.id ?? 0) + 1, colors: [hex, hex, CONFETTI_SPARKLE] }));
+    if (kidMode) playChime();
     window.clearTimeout(burstTimerRef.current);
     burstTimerRef.current = window.setTimeout(() => setBurst(null), CONFETTI_LIFETIME_MS);
   };
@@ -138,6 +143,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
     if (countUnfilled(nextFilled) === 0) {
       setShowFinish(true);
       setFitRequest((count) => count + 1);
+      if (kidMode) playChime();
     } else if (colorDone) {
       celebrateColor(selectedColor);
     }
@@ -145,7 +151,10 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
 
   const handleSelect = (color: number) => {
     setProgress({ ...progressRef.current, selectedColor: color });
-    if (kidMode) speak(String(color + 1));
+    if (kidMode) {
+      unlockAudio();
+      speak(String(color + 1));
+    }
   };
   const toggleKidMode = () => {
     preferences.setKidMode(!kidMode);
@@ -235,7 +244,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
         {burst && (
           <Confetti
             key={burst.id}
-            colors={[burst.color]}
+            colors={burst.colors}
             count={COLOR_DONE_CONFETTI}
             variant={isBeads ? material.id : 'paper'}
           />

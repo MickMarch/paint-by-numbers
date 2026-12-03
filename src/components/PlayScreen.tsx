@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { materialInfo } from '../engine/materials';
 import type { Puzzle } from '../engine/pipeline';
+import { COUNTDOWN_START, advanceCountdown } from '../engine/countdown';
 import { useAutosave } from '../hooks/useAutosave';
 import { useLongPress } from '../hooks/useLongPress';
 import { usePieceDrag } from '../hooks/usePieceDrag';
 import { paletteHex } from '../render/colorUtils';
-import { playChime, unlockAudio } from '../render/sounds';
+import { playChime, playRocketEngine, unlockAudio } from '../render/sounds';
 import { speak } from '../render/speech';
 import { preferences } from '../storage/preferences';
 import type { LoadedProject, ProjectProgress } from '../storage/projects';
@@ -16,6 +17,7 @@ import { HintIcon } from './HintIcon';
 import { KidIcon } from './KidIcon';
 import { BoardView } from './BoardView';
 import { Palette } from './Palette';
+import { RocketLaunch } from './RocketLaunch';
 import { SaveImageDialog } from './SaveImageDialog';
 
 const PERCENT = 100;
@@ -28,6 +30,7 @@ const CONFETTI_SPARKLE = '#ffd166';
 const KID_MODE_HOLD_MS = 3000;
 const KID_MODE_ON_NOTICE = 'Kid mode on: numbers are read aloud and the next area is outlined.';
 const KID_MODE_OFF_NOTICE = 'Kid mode off.';
+const LIFT_OFF_SPEECH = 'Lift off!';
 
 interface ColorBurst {
   id: number;
@@ -81,6 +84,8 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
   const [burst, setBurst] = useState<ColorBurst | null>(null);
   const [fastPlacement, setFastPlacement] = useState(preferences.fastPlacement);
   const [kidMode, setKidMode] = useState(preferences.kidMode);
+  const [launching, setLaunching] = useState(false);
+  const countdownRef = useRef(COUNTDOWN_START);
   const boardRef = useRef<BoardHandle>(null);
   const noticeTimerRef = useRef(0);
   const burstTimerRef = useRef(0);
@@ -151,11 +156,23 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
 
   const handleSelect = (color: number) => {
     setProgress({ ...progressRef.current, selectedColor: color });
-    if (kidMode) {
-      unlockAudio();
+    if (!kidMode) return;
+    unlockAudio();
+    // Picking colors 10 down to 1, with anything else in between, launches a rocket.
+    const { state, done } = advanceCountdown(countdownRef.current, color + 1);
+    countdownRef.current = state;
+    if (!done) {
       speak(String(color + 1));
+      return;
     }
+    speak(String(color + 1), () =>
+      speak(LIFT_OFF_SPEECH, () => {
+        setLaunching(true);
+        playRocketEngine();
+      }),
+    );
   };
+  const endLaunch = useCallback(() => setLaunching(false), []);
   const toggleKidMode = () => {
     preferences.setKidMode(!kidMode);
     setKidMode(!kidMode);
@@ -271,6 +288,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
           />
         </footer>
       )}
+      {launching && <RocketLaunch palette={puzzle.palette} colorCount={puzzle.colorCount} onDone={endLaunch} />}
       {showSave && (
         <SaveImageDialog name={project.meta.name} puzzle={puzzle} filled={filled} onClose={() => setShowSave(false)} />
       )}

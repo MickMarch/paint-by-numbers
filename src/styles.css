@@ -1500,3 +1500,145 @@ body,
 .kid-body {
   stroke-width: 1.8;
 }
+
+/* Kid mode rocket: rumbles on the pad, then climbs off the top of the screen. */
+.rocket-launch {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.rocket {
+  position: absolute;
+  left: 50%;
+  bottom: 6vh;
+  width: min(34vw, 160px);
+  transform: translateX(-50%);
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.25));
+  animation: rocket-flight var(--launch-ms) ease-in forwards;
+}
+
+.rocket-outline {
+  fill: none;
+  stroke: #1d1d22;
+  stroke-width: 2.5;
+}
+
+.rocket-window {
+  stroke: #ffffff;
+  stroke-width: 4;
+}
+
+.rocket-nozzle {
+  fill: #3a3a42;
+}
+
+.rocket-flame {
+  transform-origin: 60px 178px;
+  animation: rocket-flame 0.12s ease-in-out infinite alternate;
+}
+
+@keyframes rocket-flight {
+  0% {
+    transform: translateX(-50%);
+  }
+  4%,
+  12%,
+  20% {
+    transform: translateX(calc(-50% - 2px)) translateY(1px);
+  }
+  8%,
+  16%,
+  24% {
+    transform: translateX(calc(-50% + 2px)) translateY(-1px);
+  }
+  28% {
+    transform: translateX(-50%);
+  }
+  100% {
+    transform: translateX(-50%) translateY(-130vh);
+  }
+}
+
+@keyframes rocket-flame {
+  from {
+    transform: scaleY(0.8) scaleX(0.92);
+  }
+  to {
+    transform: scaleY(1.15) scaleX(1.05);
+  }
+}
+
+.rocket-smoke span {
+  position: absolute;
+  left: 50%;
+  bottom: 2vh;
+  width: 70px;
+  height: 70px;
+  margin-left: -35px;
+  border-radius: 50%;
+  background: rgb(235 235 240 / 0.9);
+  opacity: 0;
+  animation: smoke-puff calc(var(--launch-ms) * 0.6) ease-out forwards;
+  animation-delay: calc(var(--puff) * 60ms);
+}
+
+.rocket-smoke span:nth-child(odd) {
+  --drift: -1;
+}
+
+.rocket-smoke span:nth-child(even) {
+  --drift: 1;
+}
+
+@keyframes smoke-puff {
+  0% {
+    opacity: 0;
+    transform: translateX(0) scale(0.3);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(calc(var(--drift) * (40px + var(--puff) * 14px))) translateY(-30px) scale(2.2);
+  }
+}
+
+.lift-off {
+  position: absolute;
+  top: 18%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-size: clamp(36px, 11vw, 72px);
+  font-weight: 800;
+  color: #ff7a00;
+  text-shadow:
+    0 3px 0 #ffffff,
+    0 6px 14px rgb(0 0 0 / 0.25);
+  animation: lift-off-pop var(--launch-ms) ease-out forwards;
+}
+
+@keyframes lift-off-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  10% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  16% {
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

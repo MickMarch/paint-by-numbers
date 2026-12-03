@@ -20,6 +20,10 @@ const HINT_COLOR = '#4f46e5';
 const HINT_MIN_ALPHA = 0.35;
 /** Kid mode's always-on outline is a little thinner than a hint's. */
 const KID_STROKE_SCREEN_PX = 3;
+/** In kid mode a tap this close to a paintable area paints it, so small fingers can hit thin slivers. */
+const KID_TAP_REACH_SCREEN_PX = 32;
+/** Caps the searched square when zoomed far out, keeping each tap cheap. */
+const MAX_KID_TAP_REACH_IMAGE_PX = 160;
 const NO_REGION = -1;
 
 const DEFAULT_BRUSH_HEX = '#4f46e5';
@@ -61,6 +65,33 @@ export function PuzzleView(props: Omit<BoardViewProps<PaintPuzzle>, 'handleRef' 
       }
     }
     container.dataset.cursor = paintable ? CURSOR_PAINT : CURSOR_PAN;
+  };
+
+  const isPaintable = (region: number): boolean => {
+    const { puzzle, filled, highlightColor } = propsRef.current;
+    return !filled[region] && puzzle.regionColor[region] === highlightColor;
+  };
+
+  /** Paintable area with a pixel closest to the image point, searching a square of the given reach. */
+  const nearestPaintableWithin = (imageX: number, imageY: number, reachPx: number): number => {
+    const { puzzle } = propsRef.current;
+    const reach = Math.min(MAX_KID_TAP_REACH_IMAGE_PX, Math.ceil(reachPx));
+    const reachSq = reachPx * reachPx;
+    const cx = Math.floor(imageX);
+    const cy = Math.floor(imageY);
+    let best = NO_REGION;
+    let bestDistanceSq = Infinity;
+    for (let y = Math.max(0, cy - reach); y <= Math.min(puzzle.height - 1, cy + reach); y++) {
+      for (let x = Math.max(0, cx - reach); x <= Math.min(puzzle.width - 1, cx + reach); x++) {
+        const distanceSq = (x - cx) ** 2 + (y - cy) ** 2;
+        if (distanceSq > reachSq || distanceSq >= bestDistanceSq) continue;
+        const region = puzzle.labels[y * puzzle.width + x];
+        if (!isPaintable(region)) continue;
+        best = region;
+        bestDistanceSq = distanceSq;
+      }
+    }
+    return best;
   };
 
   /** Unpainted area of the selected color whose number is nearest the given image point. */
@@ -181,11 +212,17 @@ export function PuzzleView(props: Omit<BoardViewProps<PaintPuzzle>, 'handleRef' 
     const controller = new ViewportController(container, {
       onChange: scheduleDraw,
       onTap: (imageX, imageY) => {
-        const { puzzle, onRegionTap } = propsRef.current;
+        const { puzzle, onRegionTap, kidMode } = propsRef.current;
         const x = Math.floor(imageX);
         const y = Math.floor(imageY);
-        if (x < 0 || y < 0 || x >= puzzle.width || y >= puzzle.height) return;
-        onRegionTap(puzzle.labels[y * puzzle.width + x]);
+        const inside = x >= 0 && y >= 0 && x < puzzle.width && y < puzzle.height;
+        const region = inside ? puzzle.labels[y * puzzle.width + x] : NO_REGION;
+        if (kidMode && (region === NO_REGION || !isPaintable(region))) {
+          const near = nearestPaintableWithin(imageX, imageY, KID_TAP_REACH_SCREEN_PX / controller.transform.scale);
+          if (near !== NO_REGION) onRegionTap(near);
+          return;
+        }
+        if (region !== NO_REGION) onRegionTap(region);
       },
       onHover: (position) => {
         hoverRef.current = position;

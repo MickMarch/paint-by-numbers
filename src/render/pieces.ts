@@ -1,3 +1,4 @@
+import { boardColorInfo } from '../engine/boards';
 import type { GridMaterial } from '../engine/materials';
 
 /** Canvas drawings of one grid piece per material, filling a size x size cell. Light comes from the top left. */
@@ -424,3 +425,26 @@ export const BOARD_STYLES: Record<GridMaterial, BoardStyle> = {
   brick: { color: '#c3c7ce', emptySpot: 'stud', studRgb: [200, 204, 211] },
   latch: { color: '#e8dfc9', emptySpot: 'hole' },
 };
+
+/** Empty baseplate studs catch a little more light than the plate around them. */
+const STUD_LIFT = 0.08;
+
+const HEX_RADIX = 16;
+const HEX_CHANNEL = /[0-9a-f]{2}/gi;
+
+/** The board's color as numbers, for 3D. */
+export function boardRgb(material: GridMaterial, boardColor: string | undefined): Rgb {
+  const { rgb } = boardColorInfo(boardColor);
+  if (rgb) return rgb;
+  const [r, g, b] = (BOARD_STYLES[material].color.match(HEX_CHANNEL) ?? []).map((hex) => parseInt(hex, HEX_RADIX));
+  return [r, g, b];
+}
+
+/** The material's board in the painting's chosen color. */
+export function boardStyle(material: GridMaterial, boardColor: string | undefined): BoardStyle {
+  const base = BOARD_STYLES[material];
+  const { rgb } = boardColorInfo(boardColor);
+  if (!rgb) return base;
+  const lifted = rgb.map((channel) => Math.round(channel + (255 - channel) * STUD_LIFT)) as unknown as Rgb;
+  return { ...base, color: rgbString(rgb), studRgb: base.studRgb && lifted };
+}

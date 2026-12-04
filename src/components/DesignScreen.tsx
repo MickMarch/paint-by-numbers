@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type CSSProperties, type KeyboardEvent } from 'react';
+import { useMemo, useState, type ChangeEvent, type CSSProperties, type KeyboardEvent } from 'react';
 import type { PuzzleEngine } from '../engine/client';
 import {
   BLUR_RADIUS_MAX,
@@ -24,6 +24,7 @@ import { PAINT_BRANDS, paintBrand, type PaintBrandId } from '../engine/paints';
 import type { Puzzle } from '../engine/pipeline';
 import { useLookThumbnails } from '../hooks/useLookThumbnails';
 import { usePuzzleBuild } from '../hooks/usePuzzleBuild';
+import { BoardColorPicker } from './BoardColorPicker';
 import { BoardView } from './BoardView';
 import { LookStrip } from './LookStrip';
 
@@ -89,7 +90,11 @@ interface DesignScreenProps {
 
 export function DesignScreen(props: DesignScreenProps) {
   const { settings, onSettingsChange } = props;
-  const { result, busy, error } = usePuzzleBuild(props.engine, props.source, settings);
+  // The board color only changes how pixel art is drawn, so picking one never rebuilds the puzzle.
+  const { boardColor, ...buildFields } = settings;
+  const buildKey = JSON.stringify(buildFields);
+  const buildSettings = useMemo(() => buildFields, [buildKey]);
+  const { result, busy, error } = usePuzzleBuild(props.engine, props.source, buildSettings);
   const thumbnails = useLookThumbnails(props.thumbnailEngine, props.thumbnailSource, settings);
   const [comparing, setComparing] = useState(false);
 
@@ -103,7 +108,11 @@ export function DesignScreen(props: DesignScreenProps) {
   const copy = KIND_COPY[kind];
   const lookId = matchLookPreset(settings);
   const difficultyId = matchDifficulty(settings);
-  const puzzle = result?.puzzle ?? null;
+  const built = result?.puzzle ?? null;
+  const puzzle = useMemo(
+    () => (built?.kind === 'beads' && boardColor ? { ...built, boardColor } : built),
+    [built, boardColor],
+  );
   const surprise = settings.surprise ?? false;
   const brand = surprise ? null : paintBrand(settings.paintBrand);
 
@@ -242,6 +251,15 @@ export function DesignScreen(props: DesignScreenProps) {
                 ))}
               </div>
               <p className="estimate">{info.sizeNote}</p>
+            </div>
+            <div className="panel-section">
+              <h2>Board</h2>
+              <BoardColorPicker
+                material={material}
+                value={boardColor}
+                onChange={(color) => onSettingsChange({ ...settings, boardColor: color })}
+              />
+              <p className="estimate">Shows between the {info.unit}. Free to change any time.</p>
             </div>
           </>
         )}

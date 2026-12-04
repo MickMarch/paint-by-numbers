@@ -1,4 +1,3 @@
-import { materialInfo } from '../engine/materials';
 import type { BeadPuzzle, PaintPuzzle, Puzzle } from '../engine/pipeline';
 import { BeadSprites, drawBeadBoard } from './beads';
 import { OUTLINE_COLOR, renderUnderlay, type DisplayState } from './raster';
@@ -108,7 +107,7 @@ function renderBeads(puzzle: BeadPuzzle, filled: Uint8Array, longSide: number): 
   const { width, height } = exportDimensions(puzzle, longSide);
   const [canvas, ctx] = createCanvas(width, height);
   const cellPx = width / puzzle.width;
-  const sprites = new BeadSprites(puzzle.palette, puzzle.colorCount, materialInfo(puzzle.material).id);
+  const sprites = BeadSprites.forPuzzle(puzzle);
   const state: DisplayState = { filled, mode: 'puzzle', highlightColor: null };
   drawBeadBoard(ctx, puzzle, sprites, state, { scale: cellPx, x: 0, y: 0 }, width, height);
   return canvas;

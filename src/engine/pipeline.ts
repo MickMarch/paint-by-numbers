@@ -5,6 +5,7 @@ import { LAB_CHANNELS, rgbToLab } from './color';
 import type { PuzzleOptions } from './config';
 import { enhanceLab } from './enhance';
 import { kmeansLab } from './quantize';
+import type { BoardColorId } from './boards';
 import type { GridMaterial } from './materials';
 import { orderPalette } from './palette';
 import { paintBrand, paintPalette, snapToPaints, type PaintRef } from './paints';
@@ -48,6 +49,8 @@ export interface BeadPuzzle extends PuzzleBase {
   kind: 'beads';
   /** Missing on grids made before materials existed, which were pearls. */
   material?: GridMaterial;
+  /** Missing means the material's own board. */
+  boardColor?: BoardColorId;
 }
 
 export type Puzzle = PaintPuzzle | BeadPuzzle;

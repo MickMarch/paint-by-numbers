@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { roomInfo, roomLook, type RoomId } from '../studio/catalog';
-import { finishedArt } from '../studio/artImage';
+import { changeBoardColor, finishedArt } from '../studio/artImage';
 import type { ArtInfo, Decor, ShowcaseScene, ZoomLevel } from '../studio/scene3d';
-import { saveShowcaseSnapshot, type ProjectMeta } from '../storage/projects';
+import { loadProject, saveShowcaseSnapshot, type ProjectMeta } from '../storage/projects';
 import { enterRoom, isNewRoom, unlockedRooms, type Wallet } from '../storage/studio';
 import { swatch } from '../studio/swatches';
+import type { BoardColorId } from '../engine/boards';
+import { materialInfo, type GridMaterial } from '../engine/materials';
+import { BoardColorDialog } from './BoardColorPicker';
 import { CoinIcon } from './CoinIcon';
 import { RemakeDialog, type RemakeMode } from './RemakeDialog';
 import { RenameDialog } from './RenameDialog';
@@ -147,7 +150,8 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
     ),
   );
   const [zoom, setZoom] = useState<ZoomLevel>('medium');
-  const [dialog, setDialog] = useState<'shop' | 'options' | 'remake' | 'rename' | null>(null);
+  const [dialog, setDialog] = useState<'shop' | 'options' | 'remake' | 'rename' | 'board' | null>(null);
+  const [revisions, setRevisions] = useState<Record<string, number>>({});
   const [pickerOpen, setPickerOpen] = useState(false);
   const [controlsHidden, setControlsHidden] = useState(false);
   const arrivalRef = useRef(props.arrivingId ?? null);
@@ -183,12 +187,14 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
     artist,
     wallet.showDate,
     wallet.finishedAt,
+    revisions,
   ]);
   const items = useMemo<ArtInfo[]>(
     () =>
       finished.map((project) => ({
         id: project.id,
         hang: hangAngle(project.id),
+        revision: revisions[project.id] ?? 0,
         lines: {
           title: project.name,
           artist,
@@ -260,7 +266,30 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
       if (blob) await saveShowcaseSnapshot(artId, blob);
     }, SNAPSHOT_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [latestShown, scene, decorKey]);
+  }, [latestShown, scene, decorKey, items]);
+
+  // Pixel art can change its board color here, for free.
+  const [board, setBoard] = useState<{ material: GridMaterial; color: BoardColorId | undefined } | null>(null);
+  const currentId = current?.id;
+  useEffect(() => {
+    setBoard(null);
+    if (!currentId) return;
+    let cancelled = false;
+    void loadProject(currentId).then((project) => {
+      const puzzle = project?.data.puzzle;
+      if (cancelled || puzzle?.kind !== 'beads') return;
+      setBoard({ material: materialInfo(puzzle.material).id, color: puzzle.boardColor });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentId]);
+
+  const pickBoard = async (id: string, color: BoardColorId) => {
+    setBoard((value) => value && { ...value, color });
+    await changeBoardColor(id, color);
+    setRevisions((value) => ({ ...value, [id]: (value[id] ?? 0) + 1 }));
+  };
 
   const rooms = unlockedRooms(wallet);
   const hasNewRoom = rooms.some((id) => isNewRoom(wallet, id));
@@ -542,6 +571,11 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
             <button type="button" className="link-button" onClick={() => props.onPrint(current.id)}>
               Print
             </button>
+            {board && (
+              <button type="button" className="link-button" onClick={() => setDialog('board')}>
+                Board
+              </button>
+            )}
             <button type="button" className="link-button" onClick={() => setDialog('remake')}>
               Remake
             </button>
@@ -569,6 +603,14 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
             setDialog(null);
             props.onRename(current.id, name);
           }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'board' && current && board && (
+        <BoardColorDialog
+          material={board.material}
+          value={board.color}
+          onChange={(color) => pickBoard(current.id, color)}
           onClose={() => setDialog(null)}
         />
       )}

@@ -1,5 +1,4 @@
 import { useEffect, useImperativeHandle, useMemo, useRef, type CSSProperties } from 'react';
-import { materialInfo } from '../engine/materials';
 import type { BeadPuzzle } from '../engine/pipeline';
 import { BeadSprites, drawBeadBoard } from '../render/beads';
 import { paletteHex } from '../render/colorUtils';
@@ -38,7 +37,7 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
   propsRef.current = props;
 
   const sprites = useMemo(
-    () => new BeadSprites(props.puzzle.palette, props.puzzle.colorCount, materialInfo(props.puzzle.material).id),
+    () => BeadSprites.forPuzzle(props.puzzle),
     [props.puzzle],
   );
   const spritesRef = useRef(sprites);

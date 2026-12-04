@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import type { BoardColorId } from '../engine/boards';
 import { materialInfo } from '../engine/materials';
 import type { Puzzle } from '../engine/pipeline';
 import { COUNTDOWN_START, advanceCountdown } from '../engine/countdown';
@@ -8,13 +9,16 @@ import { usePieceDrag } from '../hooks/usePieceDrag';
 import { paletteHex } from '../render/colorUtils';
 import { playChime, playRocketEngine, unlockAudio } from '../render/sounds';
 import { speak } from '../render/speech';
+import { boardStyle } from '../render/pieces';
 import { preferences } from '../storage/preferences';
+import { changeBoardColor } from '../studio/artImage';
 import type { LoadedProject, ProjectProgress } from '../storage/projects';
 import type { BoardHandle } from './boardViewProps';
 import { Confetti, CONFETTI_LIFETIME_MS } from './Confetti';
 import { FinishOverlay } from './FinishOverlay';
 import { HintIcon } from './HintIcon';
 import { KidIcon } from './KidIcon';
+import { BoardColorDialog } from './BoardColorPicker';
 import { BoardView } from './BoardView';
 import { Palette } from './Palette';
 import { RocketLaunch } from './RocketLaunch';
@@ -61,7 +65,12 @@ function nextIncompleteColor(puzzle: Puzzle, filled: Uint8Array, from: number): 
 }
 
 export function PlayScreen({ project, onExit, onHang }: PlayScreenProps) {
-  const { puzzle } = project.data;
+  const savedPuzzle = project.data.puzzle;
+  const [boardColor, setBoardColor] = useState(savedPuzzle.kind === 'beads' ? savedPuzzle.boardColor : undefined);
+  const puzzle = useMemo<Puzzle>(
+    () => (savedPuzzle.kind === 'beads' && boardColor ? { ...savedPuzzle, boardColor } : savedPuzzle),
+    [savedPuzzle, boardColor],
+  );
   const isBeads = puzzle.kind === 'beads';
   const material = materialInfo(puzzle.kind === 'beads' ? puzzle.material : undefined);
   // Reopening a project starts on the first color that still has work left.
@@ -81,6 +90,11 @@ export function PlayScreen({ project, onExit, onHang }: PlayScreenProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [showFinish, setShowFinish] = useState(false);
   const [showSave, setShowSave] = useState(false);
+  const [showBoard, setShowBoard] = useState(false);
+  const pickBoard = (color: BoardColorId) => {
+    setBoardColor(color);
+    void changeBoardColor(project.meta.id, color);
+  };
   const [fitRequest, setFitRequest] = useState(0);
   const [burst, setBurst] = useState<ColorBurst | null>(null);
   const [fastPlacement, setFastPlacement] = useState(preferences.fastPlacement);
@@ -244,6 +258,16 @@ export function PlayScreen({ project, onExit, onHang }: PlayScreenProps) {
               Hold to peek
             </button>
           )}
+          {isBeads && (
+            <button
+              type="button"
+              className="button icon-button board-button"
+              aria-label="Board color"
+              title="Board color"
+              style={{ '--swatch': boardStyle(material.id, boardColor).color } as CSSProperties}
+              onClick={() => setShowBoard(true)}
+            />
+          )}
           {isBeads && !isComplete && (
             <button
               type="button"
@@ -305,6 +329,14 @@ export function PlayScreen({ project, onExit, onHang }: PlayScreenProps) {
         </footer>
       )}
       {launching && <RocketLaunch palette={puzzle.palette} colorCount={puzzle.colorCount} onDone={endLaunch} />}
+      {showBoard && (
+        <BoardColorDialog
+          material={material.id}
+          value={boardColor}
+          onChange={pickBoard}
+          onClose={() => setShowBoard(false)}
+        />
+      )}
       {showSave && <SaveImageDialog name={name} puzzle={puzzle} filled={filled} onClose={() => setShowSave(false)} />}
       {carried && (
         <span

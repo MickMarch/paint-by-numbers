@@ -1,3 +1,4 @@
+import type { BoardColorId } from '../engine/boards';
 import type { TuningSettings } from '../engine/config';
 import type { PhotoCredit } from '../engine/dailyPhoto';
 import type { Puzzle } from '../engine/pipeline';
@@ -149,6 +150,21 @@ export async function renameProject(id: string, name: string): Promise<void> {
   if (!meta) return;
   const renamed: ProjectMeta = { ...meta, name };
   await dbPut(STORES.meta, renamed);
+}
+
+/** Sets the board behind a pixel art painting, keeping its progress and dates. */
+export async function setBoardColor(id: string, boardColor: BoardColorId): Promise<LoadedProject | null> {
+  const project = await loadProject(id);
+  if (!project || project.data.puzzle.kind !== 'beads') return null;
+  const { puzzle, settings } = project.data;
+  // Settings keep it too, so a remake starts on the same board.
+  const data: ProjectData = {
+    ...project.data,
+    puzzle: { ...puzzle, boardColor },
+    settings: { ...settings, boardColor },
+  };
+  await dbPut(STORES.data, data);
+  return { ...project, data };
 }
 
 /** Thumbs-store slot for the latest painting as it hangs in the chosen room. */

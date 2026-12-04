@@ -1,4 +1,5 @@
 import type { EnhanceOptions } from './enhance';
+import type { BoardColorId } from './boards';
 import { DEFAULT_MATERIAL, materialInfo, type GridMaterial } from './materials';
 import { paintBrand, type PaintBrandId } from './paints';
 
@@ -81,6 +82,8 @@ export interface TuningSettings extends LookSettings {
   kind?: PuzzleKind;
   beadShortSide?: number;
   material?: GridMaterial;
+  /** Pixel art only; missing means the material's own board. */
+  boardColor?: BoardColorId;
   /** Missing or null on paintings that allow any color. */
   paintBrand?: PaintBrandId | null;
   /** Swaps the photo's colors for a random theme with the same lightness. Digital only, so no paint brand. */

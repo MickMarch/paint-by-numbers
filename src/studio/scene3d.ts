@@ -50,6 +50,8 @@ export interface ArtInfo {
   lines: SignatureLines;
   /** Radians the picture hangs crooked, when the room allows it. */
   hang: number;
+  /** Bumped when the picture itself changes, such as a new board color. */
+  revision: number;
 }
 
 export interface Decor {
@@ -263,7 +265,7 @@ export async function createShowcaseScene(
   };
 
   const pieceKey = (art: ArtInfo) =>
-    `${decorKey}|${decor?.crooked ? art.hang : 0}|${art.lines.title}|${art.lines.artist}|${art.lines.date}`;
+    `${decorKey}|${art.revision}|${decor?.crooked ? art.hang : 0}|${art.lines.title}|${art.lines.artist}|${art.lines.date}`;
 
   /** Builds the paintings near the current one and drops the rest. */
   const sync = (): Promise<void> => {
@@ -307,6 +309,7 @@ export async function createShowcaseScene(
                   look: room.look,
                   url: finished.url,
                   pixelArt: finished.pixelArt,
+                  beads: finished.beads,
                   lines: art.lines,
                   hang: room.crooked ? art.hang : 0,
                 },

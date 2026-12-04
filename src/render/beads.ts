@@ -2,7 +2,7 @@ import { materialInfo, type GridMaterial } from '../engine/materials';
 import type { BeadPuzzle } from '../engine/pipeline';
 import type { ViewTransform } from '../viewport/ViewportController';
 import {
-  BOARD_STYLES,
+  boardStyle,
   CELL_SIDES,
   drawFringe,
   drawPiece,
@@ -91,9 +91,14 @@ export class BeadSprites {
   private readonly colorCount: number;
   private readonly cache = new Map<number, HTMLCanvasElement>();
 
-  constructor(palette: Uint8Array, colorCount: number, material: GridMaterial) {
+  /** Sprites for a painting's own material and board color. */
+  static forPuzzle(puzzle: BeadPuzzle): BeadSprites {
+    return new BeadSprites(puzzle.palette, puzzle.colorCount, materialInfo(puzzle.material).id, puzzle.boardColor);
+  }
+
+  constructor(palette: Uint8Array, colorCount: number, material: GridMaterial, boardColor?: string) {
     this.material = material;
-    this.board = BOARD_STYLES[material];
+    this.board = boardStyle(material, boardColor);
     this.shape = PIECE_SHAPES[material];
     this.colorCount = colorCount;
     const base = Array.from({ length: colorCount }, (_, color) => paletteRgb(palette, color));
@@ -285,7 +290,7 @@ export function renderBeadCanvas(puzzle: BeadPuzzle, maxSide: number, filled?: U
   drawBeadBoard(
     ctx,
     puzzle,
-    new BeadSprites(puzzle.palette, puzzle.colorCount, materialInfo(puzzle.material).id),
+    BeadSprites.forPuzzle(puzzle),
     state,
     { scale: cellPx, x: 0, y: 0 },
     canvas.width,

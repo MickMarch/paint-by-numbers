@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { beadPanel, type BeadGrid } from './beads3d';
 import type { RoomId, RoomLook } from './catalog';
 import {
   brushedNormalCanvas,
@@ -33,6 +34,8 @@ export interface PieceSpec {
   url: string;
   /** Bead grid art keeps its own look: no paper grain, crumples or canvas weave. */
   pixelArt: boolean;
+  /** Pixel art pieces, built in 3D instead of a flat picture. */
+  beads?: BeadGrid;
   lines: SignatureLines;
   /** Radians the picture hangs crooked. */
   hang: number;
@@ -277,6 +280,12 @@ async function paperBody(spec: PieceSpec, image: HTMLCanvasElement, anisotropy: 
   const paper = PAPERS[spec.look.surface ?? 'printer'] ?? PAPERS.printer;
   const style = spec.pixelArt ? PIXEL_ART_PAPER(paper) : paper;
   const seed = hashSeed(spec.id);
+  if (spec.beads) {
+    const panel = beadPanel(spec.beads, width, height, seed);
+    body.add(panel.group);
+    body.add(...holders(spec.room, spec.look.holder ?? '', width, height, panel.depth, seed));
+    return { body, width, height };
+  }
   const map = canvasTexture(image, true);
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
   map.anisotropy = anisotropy;
@@ -425,7 +434,8 @@ async function framedBody(spec: PieceSpec, image: HTMLCanvasElement, anisotropy:
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
   map.anisotropy = anisotropy;
   const frame = FRAMES[`${spec.room}.${spec.look.frame}`] ?? FRAMES['gallery.thin-black'];
-  const canvasStyle = CANVASES[`${spec.room}.${spec.look.surface}`];
+  // Pixel art is never on stretched canvas: it is mounted on the mat.
+  const canvasStyle = spec.beads ? undefined : CANVASES[`${spec.room}.${spec.look.surface}`];
   const gap = frame.gap ?? 0;
 
   let innerW: number;
@@ -465,7 +475,9 @@ async function framedBody(spec: PieceSpec, image: HTMLCanvasElement, anisotropy:
     innerH = artH + MAT.border * 2;
     const backing = mesh(new THREE.PlaneGeometry(innerW, innerH), matMaterial, false);
     backing.position.z = LAYER_GAP;
-    const print = mesh(new THREE.PlaneGeometry(artW, artH), paperMaterial(map, PAPERS.printer), false);
+    const print = spec.beads
+      ? beadPanel(spec.beads, artW, artH, hashSeed(spec.id)).group
+      : mesh(new THREE.PlaneGeometry(artW, artH), paperMaterial(map, PAPERS.printer), false);
     print.position.z = LAYER_GAP * 2;
     const cut = mesh(ringGeometry(innerW, innerH, artW, artH, 0.006, 0.004), matMaterial);
     cut.position.z = LAYER_GAP * 2;

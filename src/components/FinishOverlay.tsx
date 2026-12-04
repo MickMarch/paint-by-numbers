@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { Puzzle } from '../engine/pipeline';
 import { materialInfo } from '../engine/materials';
 import { surpriseTheme } from '../engine/surprise';
@@ -18,10 +18,28 @@ interface FinishOverlayProps {
   onGallery(): void;
   /** Opens My art and hangs the new painting with a flourish. */
   onHang(): void;
+  onRename(name: string): Promise<void>;
 }
 
 /** Celebration shown once when the last area is painted. Confetti uses every color in the painting. */
-export function FinishOverlay({ puzzle, name, onAdmire, onSaveImage, onGallery, onHang }: FinishOverlayProps) {
+const NAME_MAX_LENGTH = 60;
+
+export function FinishOverlay({
+  puzzle,
+  name,
+  onAdmire,
+  onSaveImage,
+  onGallery,
+  onHang,
+  onRename,
+}: FinishOverlayProps) {
+  const [newName, setNewName] = useState('');
+  // Any button keeps a typed name first; an empty field leaves the title as it is.
+  const thenDo = (action: () => void) => async () => {
+    const trimmed = newName.trim();
+    if (trimmed && trimmed !== name) await onRename(trimmed);
+    action();
+  };
   const colors = useMemo(
     () => Array.from({ length: puzzle.colorCount }, (_, i) => paletteHex(puzzle.palette, i)),
     [puzzle],
@@ -48,17 +66,28 @@ export function FinishOverlay({ puzzle, name, onAdmire, onSaveImage, onGallery, 
         <p className="finish-coins">
           <CoinIcon /> +{coinsForColors(puzzle.colorCount)} coins, and it now hangs in My art.
         </p>
+        <label className="finish-name">
+          <span>Give it a name?</span>
+          <input
+            type="text"
+            value={newName}
+            maxLength={NAME_MAX_LENGTH}
+            placeholder={name}
+            autoComplete="off"
+            onChange={(event) => setNewName(event.target.value)}
+          />
+        </label>
         <div className="finish-actions">
-          <button type="button" className="button primary finish-main" onClick={onHang}>
+          <button type="button" className="button primary finish-main" onClick={() => void thenDo(onHang)()}>
             Hang it up
           </button>
-          <button type="button" className="button" onClick={onAdmire}>
+          <button type="button" className="button" onClick={() => void thenDo(onAdmire)()}>
             Admire it
           </button>
-          <button type="button" className="button" onClick={onSaveImage}>
+          <button type="button" className="button" onClick={() => void thenDo(onSaveImage)()}>
             Save image
           </button>
-          <button type="button" className="button finish-main" onClick={onGallery}>
+          <button type="button" className="button finish-main" onClick={() => void thenDo(onGallery)()}>
             Back to gallery
           </button>
         </div>

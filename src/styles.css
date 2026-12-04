@@ -822,6 +822,22 @@ body,
   color: var(--muted);
 }
 
+.finish-name {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  text-align: left;
+  font-weight: 600;
+}
+
+.finish-name input {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  font-weight: 400;
+}
+
 .finish-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;

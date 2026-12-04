@@ -7,8 +7,18 @@ import { CoinIcon } from './CoinIcon';
 import { RemakeDialog, type RemakeMode } from './RemakeDialog';
 import { ShopDialog } from './ShopDialog';
 
-/** A drag farther than this share of the stage width swipes to the next picture. */
-const SWIPE_SHARE = 0.22;
+/** A slow drag farther than this share of the stage width still swipes to the next picture. */
+const SWIPE_SHARE = 0.5;
+/** A quick flick, in px per ms, over at least this share of the width swipes. */
+const FLICK_SPEED = 0.5;
+const FLICK_MIN_SHARE = 0.06;
+/** A pause this long before letting go means the finger stopped, not a flick. */
+const FLICK_STALE_MS = 90;
+const VELOCITY_SMOOTHING = 0.5;
+/** Moving the finger this share of the stage reaches full tilt. */
+const TILT_REACH_SHARE = 0.25;
+/** How much of a drag the picture follows sideways. */
+const DRAG_FOLLOW = 0.35;
 /** Each picture hangs a little crooked, the same way every time. */
 const MAX_HANG_RADIANS = 0.04;
 const HANG_HASH = 2654435761;
@@ -97,7 +107,14 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const enterFromRef = useRef<Direction | null>(null);
-  const dragRef = useRef<{ startX: number; drag: number } | null>(null);
+  const gestureRef = useRef<{
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastTime: number;
+    velocity: number;
+    width: number;
+  } | null>(null);
   const { scene, state, setState } = useShowcaseScene(canvasRef);
 
   const safeIndex = Math.min(index, Math.max(0, finished.length - 1));
@@ -138,13 +155,20 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
     setIndex(next);
   };
 
-  const poseFrom = (event: PointerEvent, held: boolean) => {
+  const poseFrom = (event: PointerEvent) => {
     const rect = stageRef.current?.getBoundingClientRect();
-    if (!rect) return REST_POSE;
-    const x = ((event.clientX - rect.left) / rect.width - HALF) * 2;
-    const y = ((event.clientY - rect.top) / rect.height - HALF) * 2;
-    const drag = dragRef.current ? (event.clientX - dragRef.current.startX) / rect.width : 0;
-    return { x: Math.max(-1, Math.min(1, x)), y: Math.max(-1, Math.min(1, y)), drag, held };
+    const gesture = gestureRef.current;
+    if (!rect || !gesture) return REST_POSE;
+    const dx = event.clientX - gesture.startX;
+    const dy = event.clientY - gesture.startY;
+    const clamp = (value: number) => Math.max(-1, Math.min(1, value));
+    // Small movements tilt; the picture only follows the finger a little until a flick lets go.
+    return {
+      x: clamp(dx / (rect.width * TILT_REACH_SHARE)),
+      y: clamp(dy / (rect.height * TILT_REACH_SHARE)),
+      drag: (dx / rect.width) * DRAG_FOLLOW,
+      held: true,
+    };
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -152,22 +176,39 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
-      // Synthetic or already-released pointers cannot be captured; the drag still works.
+      // Synthetic or already-released pointers cannot be captured; the gesture still works.
     }
-    dragRef.current = { startX: event.clientX, drag: 0 };
-    scene?.setPose(poseFrom(event, true));
+    gestureRef.current = {
+      startX: event.clientX,
+      startY: event.clientY,
+      lastX: event.clientX,
+      lastTime: event.timeStamp,
+      velocity: 0,
+      width: stageRef.current?.clientWidth ?? 1,
+    };
+    scene?.setPose(poseFrom(event));
   };
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current) return;
-    const pose = poseFrom(event, true);
-    dragRef.current.drag = pose.drag;
-    scene?.setPose(pose);
+    const gesture = gestureRef.current;
+    if (!gesture) return;
+    const elapsed = event.timeStamp - gesture.lastTime;
+    if (elapsed > 0) {
+      const instant = (event.clientX - gesture.lastX) / elapsed;
+      gesture.velocity += (instant - gesture.velocity) * VELOCITY_SMOOTHING;
+    }
+    gesture.lastX = event.clientX;
+    gesture.lastTime = event.timeStamp;
+    scene?.setPose(poseFrom(event));
   };
-  const handlePointerEnd = () => {
-    const drag = dragRef.current?.drag ?? 0;
-    dragRef.current = null;
-    if (Math.abs(drag) > SWIPE_SHARE) go(drag < 0 ? 1 : -1);
+  const handlePointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    const gesture = gestureRef.current;
+    gestureRef.current = null;
     scene?.setPose(REST_POSE);
+    if (!gesture) return;
+    const share = (event.clientX - gesture.startX) / gesture.width;
+    const stale = event.timeStamp - gesture.lastTime > FLICK_STALE_MS;
+    const flicked = !stale && Math.abs(gesture.velocity) > FLICK_SPEED && Math.abs(share) > FLICK_MIN_SHARE;
+    if (flicked || Math.abs(share) > SWIPE_SHARE) go(share < 0 ? 1 : -1);
   };
 
   const handleDelete = () => {

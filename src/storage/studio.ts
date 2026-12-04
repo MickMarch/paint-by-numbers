@@ -72,6 +72,13 @@ export async function equipItem(wallet: Wallet, id: string): Promise<Wallet> {
   return next;
 }
 
+/** Adds coins without a painting; only offered on the dev channel for testing the shop. */
+export async function grantCoins(wallet: Wallet, amount: number): Promise<Wallet> {
+  const next: Wallet = { ...wallet, coins: wallet.coins + amount };
+  await dbPut(STORES.studio, next);
+  return next;
+}
+
 /** Combines a wallet from a backup with this device's, never losing coins or purchases. */
 export function mergeWallets(local: Wallet, incoming: Partial<Wallet>): Wallet {
   return {

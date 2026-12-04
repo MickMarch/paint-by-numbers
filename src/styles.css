@@ -2051,3 +2051,9 @@ body,
   background: var(--tex-grain), #ffffff;
   background-blend-mode: soft-light;
 }
+
+.shop-test-coins {
+  width: 100%;
+  margin-bottom: 12px;
+  border-style: dashed;
+}

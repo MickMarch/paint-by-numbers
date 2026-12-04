@@ -1,8 +1,12 @@
 import { useState } from 'react';
+import { IS_DEV_CHANNEL } from '../channel';
 import { SHOP_CATEGORIES, SHOP_ITEMS, type ShopCategory } from '../studio/catalog';
-import { buyItem, equipItem, ownsItem, type Wallet } from '../storage/studio';
+import { buyItem, equipItem, grantCoins, ownsItem, type Wallet } from '../storage/studio';
 import { CoinIcon } from './CoinIcon';
 import { Dialog } from './Dialog';
+
+/** Enough to buy every item, so the whole shop can be tried on a test phone. */
+const TEST_COINS = 500;
 
 interface ShopDialogProps {
   wallet: Wallet;
@@ -19,6 +23,7 @@ export function ShopDialog({ wallet, onWalletChange, onClose }: ShopDialogProps)
     const next = await buyItem(wallet, id);
     if (next) onWalletChange(next);
   };
+  const handleTestCoins = async () => onWalletChange(await grantCoins(wallet, TEST_COINS));
   const handleEquip = async (id: string) => onWalletChange(await equipItem(wallet, id));
 
   return (
@@ -26,6 +31,11 @@ export function ShopDialog({ wallet, onWalletChange, onClose }: ShopDialogProps)
       <p className="shop-balance">
         <CoinIcon /> <strong>{wallet.coins}</strong> coins. Finish paintings to earn more.
       </p>
+      {IS_DEV_CHANNEL && (
+        <button type="button" className="button shop-test-coins" onClick={() => void handleTestCoins()}>
+          Dev build: add {TEST_COINS} test coins
+        </button>
+      )}
       <div className="segmented shop-tabs" role="tablist" aria-label="Shop sections">
         {SHOP_CATEGORIES.map((option) => (
           <button

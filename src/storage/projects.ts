@@ -151,6 +151,24 @@ export async function renameProject(id: string, name: string): Promise<void> {
   await dbPut(STORES.meta, renamed);
 }
 
+/** Thumbs-store slot for the latest painting as it hangs in the chosen room. */
+const SHOWCASE_SNAPSHOT_ID = 'showcase-snapshot';
+
+interface SnapshotRecord extends ThumbRecord {
+  artId: string;
+}
+
+export async function saveShowcaseSnapshot(artId: string, blob: Blob): Promise<void> {
+  const record: SnapshotRecord = { id: SHOWCASE_SNAPSHOT_ID, artId, blob };
+  await dbPut(STORES.thumbs, record);
+}
+
+/** The room snapshot, if it shows this painting. */
+export async function loadShowcaseSnapshot(artId: string): Promise<Blob | null> {
+  const record = await dbGet<SnapshotRecord>(STORES.thumbs, SHOWCASE_SNAPSHOT_ID);
+  return record?.artId === artId ? record.blob : null;
+}
+
 export async function saveThumbnail(id: string, blob: Blob): Promise<void> {
   const record: ThumbRecord = { id, blob };
   await dbPut(STORES.thumbs, record);

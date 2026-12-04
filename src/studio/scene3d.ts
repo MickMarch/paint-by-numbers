@@ -14,6 +14,8 @@ import { WALL_Z, disposeObject, preloadTextureFiles, type Layout } from './three
 
 const CAMERA = { fov: 40, z: 3.4, near: 0.03, far: 40 };
 const MAX_PIXEL_RATIO = 2;
+/** Room snapshot for the gallery card: aspect, room shown around the art, output width and quality. */
+const SNAPSHOT = { aspect: 4 / 3, margin: 1.8, width: 480, type: 'image/jpeg', quality: 0.85 };
 /** Share of the visible area a painting may fill at normal zoom. */
 const FIT = { width: 0.8, height: 0.5 };
 /** Landscape art is never wider than this many times the fitted height. */
@@ -77,6 +79,8 @@ export interface ShowcaseScene {
   prepareArrival(id: string): void;
   /** Lets the waiting painting fly onto the wall. */
   releaseArrival(): void;
+  /** A 4:3 picture of the room around the current painting, or null before it is on the wall. */
+  snapshot(): Promise<Blob | null>;
   resize(width: number, height: number): void;
   dispose(): void;
 }
@@ -396,6 +400,29 @@ export async function createShowcaseScene(
       arrivingId = null;
       arrivalHeld = false;
       wake();
+    },
+    snapshot() {
+      const pivot = current()?.piece?.pivot;
+      if (!pivot || disposed) return Promise.resolve(null);
+      // Drawn right after rendering, so the WebGL buffer still holds the frame.
+      renderer.render(scene, camera);
+      const source = renderer.domElement;
+      const box = new THREE.Box3().setFromObject(pivot);
+      const corners = [box.min, box.max].map((corner) => corner.clone().project(camera));
+      const artWidth = (Math.abs(corners[1].x - corners[0].x) / 2) * source.width;
+      const artHeight = (Math.abs(corners[1].y - corners[0].y) / 2) * source.height;
+      const center = box.getCenter(new THREE.Vector3()).project(camera);
+      let cropHeight = Math.max(artHeight, artWidth / SNAPSHOT.aspect) * SNAPSHOT.margin;
+      cropHeight = Math.min(cropHeight, source.height, source.width / SNAPSHOT.aspect);
+      const cropWidth = cropHeight * SNAPSHOT.aspect;
+      const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), max);
+      const x = clamp(((center.x + 1) / 2) * source.width - cropWidth / 2, source.width - cropWidth);
+      const y = clamp(((1 - center.y) / 2) * source.height - cropHeight / 2, source.height - cropHeight);
+      const out = document.createElement('canvas');
+      out.width = SNAPSHOT.width;
+      out.height = Math.round(SNAPSHOT.width / SNAPSHOT.aspect);
+      out.getContext('2d')?.drawImage(source, x, y, cropWidth, cropHeight, 0, 0, out.width, out.height);
+      return new Promise((resolve) => out.toBlob(resolve, SNAPSHOT.type, SNAPSHOT.quality));
     },
     resize(width, height) {
       renderer.setSize(width, height, false);

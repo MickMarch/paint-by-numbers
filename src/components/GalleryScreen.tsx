@@ -3,7 +3,7 @@ import { IS_DEV_CHANNEL } from '../channel';
 import type { DailyPreview } from '../engine/dailyPhoto';
 import { DailyPhotoCards } from './DailyPhotoCards';
 import { BACKUP_ACCEPT } from '../storage/backup';
-import { loadThumbnail, type ProjectMeta } from '../storage/projects';
+import { loadShowcaseSnapshot, loadThumbnail, type ProjectMeta } from '../storage/projects';
 import { isFinished } from '../storage/studio';
 import { CoinIcon } from './CoinIcon';
 import { isIos, isStandalone } from '../pwa/useInstallPrompt';
@@ -60,6 +60,26 @@ function useThumbnailUrls(projects: ProjectMeta[] | null): Record<string, string
   return urls;
 }
 
+function useSnapshotUrl(artId: string | undefined): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    setUrl(null);
+    if (!artId) return;
+    let cancelled = false;
+    let created: string | null = null;
+    void loadShowcaseSnapshot(artId).then((blob) => {
+      if (!blob || cancelled) return;
+      created = URL.createObjectURL(blob);
+      setUrl(created);
+    });
+    return () => {
+      cancelled = true;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [artId]);
+  return url;
+}
+
 export function GalleryScreen(props: GalleryScreenProps) {
   const { projects } = props;
   const thumbnails = useThumbnailUrls(projects);
@@ -88,6 +108,7 @@ export function GalleryScreen(props: GalleryScreenProps) {
   const finished = (projects ?? []).filter(isFinished);
   const inProgress = (projects ?? []).filter((project) => !isFinished(project));
   const latestFinished = finished[0];
+  const snapshotUrl = useSnapshotUrl(latestFinished?.id);
 
   const chooseLabel = props.loadingPhoto ? 'Loading photo...' : 'Choose a photo';
   const hasProjects = projects !== null && projects.length > 0;
@@ -154,9 +175,13 @@ export function GalleryScreen(props: GalleryScreenProps) {
           <input type="file" accept={IMAGE_ACCEPT} onChange={handleFileInput} hidden />
         </label>
         <button type="button" className="gallery-card showcase-card" onClick={props.onOpenShowcase}>
-          <span className="showcase-card-fridge">
-            {latestFinished && thumbnails[latestFinished.id] && <img src={thumbnails[latestFinished.id]} alt="" />}
-          </span>
+          {snapshotUrl ? (
+            <img className="showcase-card-room" src={snapshotUrl} alt="" />
+          ) : (
+            <span className="showcase-card-fridge">
+              {latestFinished && thumbnails[latestFinished.id] && <img src={thumbnails[latestFinished.id]} alt="" />}
+            </span>
+          )}
           <span className="card-title">My art</span>
           <span className="card-status">
             {finished.length === 0

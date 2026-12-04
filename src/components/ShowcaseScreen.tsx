@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject
 import { roomInfo, roomLook, type RoomId } from '../studio/catalog';
 import { finishedArt } from '../studio/artImage';
 import type { ArtInfo, Decor, ShowcaseScene, ZoomLevel } from '../studio/scene3d';
-import type { ProjectMeta } from '../storage/projects';
+import { saveShowcaseSnapshot, type ProjectMeta } from '../storage/projects';
 import { enterRoom, isNewRoom, unlockedRooms, type Wallet } from '../storage/studio';
 import { swatch } from '../studio/swatches';
 import { CoinIcon } from './CoinIcon';
@@ -40,6 +40,8 @@ const ZOOM_LEVELS: ZoomLevel[] = ['out', 'medium', 'in'];
 const ZOOM_LABELS: Record<ZoomLevel, string> = { out: 'See the room', medium: 'Normal view', in: 'Close up' };
 /** A new painting starts flying onto the wall while the curtain is still rising. */
 const ARRIVAL_DELAY_MS = 450;
+/** Settle time before the latest painting is photographed for the gallery card. */
+const SNAPSHOT_DELAY_MS = 2500;
 const DATE_FORMAT: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
 
 type Direction = 1 | -1;
@@ -246,6 +248,19 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
     }, ARRIVAL_DELAY_MS);
     return () => window.clearTimeout(timer);
   }, [ready, scene]);
+
+  // The gallery card shows the newest painting as it hangs in this room.
+  const latestShown = ready && !curtainWaiting && zoom === 'medium' && safeIndex === 0 && current;
+  useEffect(() => {
+    if (!latestShown || !scene) return;
+    const artId = latestShown.id;
+    const timer = window.setTimeout(async () => {
+      if (gestureRef.current || arrivalRef.current) return;
+      const blob = await scene.snapshot();
+      if (blob) await saveShowcaseSnapshot(artId, blob);
+    }, SNAPSHOT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [latestShown, scene, decorKey]);
 
   const rooms = unlockedRooms(wallet);
   const hasNewRoom = rooms.some((id) => isNewRoom(wallet, id));

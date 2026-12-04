@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Puzzle } from '../engine/pipeline';
 import { materialInfo } from '../engine/materials';
 import { surpriseTheme } from '../engine/surprise';
@@ -23,6 +23,8 @@ interface FinishOverlayProps {
 
 /** Celebration shown once when the last area is painted. Confetti uses every color in the painting. */
 const NAME_MAX_LENGTH = 60;
+/** The card appears where the last stroke was tapped; a quick second tap must not press a button. */
+const TAP_GUARD_MS = 700;
 
 export function FinishOverlay({
   puzzle,
@@ -34,8 +36,14 @@ export function FinishOverlay({
   onRename,
 }: FinishOverlayProps) {
   const [newName, setNewName] = useState('');
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setArmed(true), TAP_GUARD_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
   // Any button keeps a typed name first; an empty field leaves the title as it is.
   const thenDo = (action: () => void) => async () => {
+    if (!armed) return;
     const trimmed = newName.trim();
     if (trimmed && trimmed !== name) await onRename(trimmed);
     action();

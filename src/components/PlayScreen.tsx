@@ -9,7 +9,7 @@ import { paletteHex } from '../render/colorUtils';
 import { playChime, playRocketEngine, unlockAudio } from '../render/sounds';
 import { speak } from '../render/speech';
 import { preferences } from '../storage/preferences';
-import { renameProject, type LoadedProject, type ProjectProgress } from '../storage/projects';
+import type { LoadedProject, ProjectProgress } from '../storage/projects';
 import type { BoardHandle } from './boardViewProps';
 import { Confetti, CONFETTI_LIFETIME_MS } from './Confetti';
 import { FinishOverlay } from './FinishOverlay';
@@ -111,12 +111,17 @@ export function PlayScreen({ project, onExit, onHang }: PlayScreenProps) {
   // The name lives here so an autosave after renaming writes the new name, never the old one.
   const [name, setName] = useState(project.meta.name);
   const meta = useMemo(() => ({ ...project.meta, name }), [project.meta, name]);
+  const { saveNow } = useAutosave(meta, puzzle, progress, percent);
   const rename = async (next: string) => {
     setName(next);
-    await renameProject(project.meta.id, next);
+    await saveNow({ name: next });
   };
-
-  useAutosave(meta, puzzle, progress, percent);
+  // A painting left at 99% by an interrupted save heals itself when opened.
+  useEffect(() => {
+    if (isComplete && project.meta.percent < PERCENT) void saveNow();
+  }, []);
+  // Leaving right after the last stroke must not beat the save, or the list still shows it unfinished.
+  const leave = (go: () => void) => () => void saveNow().then(go, go);
   useEffect(
     () => () => {
       window.clearTimeout(noticeTimerRef.current);
@@ -200,7 +205,7 @@ export function PlayScreen({ project, onExit, onHang }: PlayScreenProps) {
   return (
     <div className="play">
       <header className="toolbar">
-        <button type="button" className="button" onClick={onExit}>
+        <button type="button" className="button" onClick={leave(onExit)}>
           Gallery
         </button>
         <span className="progress-label">
@@ -283,8 +288,8 @@ export function PlayScreen({ project, onExit, onHang }: PlayScreenProps) {
             onRename={rename}
             onAdmire={() => setShowFinish(false)}
             onSaveImage={() => setShowSave(true)}
-            onGallery={onExit}
-            onHang={() => onHang(project.meta.id)}
+            onGallery={leave(onExit)}
+            onHang={leave(() => onHang(project.meta.id))}
           />
         )}
       </main>
@@ -300,9 +305,7 @@ export function PlayScreen({ project, onExit, onHang }: PlayScreenProps) {
         </footer>
       )}
       {launching && <RocketLaunch palette={puzzle.palette} colorCount={puzzle.colorCount} onDone={endLaunch} />}
-      {showSave && (
-        <SaveImageDialog name={name} puzzle={puzzle} filled={filled} onClose={() => setShowSave(false)} />
-      )}
+      {showSave && <SaveImageDialog name={name} puzzle={puzzle} filled={filled} onClose={() => setShowSave(false)} />}
       {carried && (
         <span
           className={`drag-piece piece piece-${material.id}`}

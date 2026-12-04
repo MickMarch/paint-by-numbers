@@ -11,7 +11,12 @@ export const GALLERY_THUMBNAIL_SIDE = 320;
  * Persists progress shortly after every change and immediately when the page is
  * hidden or closed, so leaving the app at any moment keeps the work.
  */
-export function useAutosave(meta: ProjectMeta, puzzle: Puzzle, progress: ProjectProgress, percent: number): void {
+export interface Autosave {
+  /** Writes everything now, with optional meta changes, and resolves once it is stored. */
+  saveNow(patch?: Partial<ProjectMeta>): Promise<void>;
+}
+
+export function useAutosave(meta: ProjectMeta, puzzle: Puzzle, progress: ProjectProgress, percent: number): Autosave {
   const latestRef = useRef({ meta, progress, percent });
   const dirtyRef = useRef(false);
   const thumbDirtyRef = useRef(false);
@@ -26,6 +31,14 @@ export function useAutosave(meta: ProjectMeta, puzzle: Puzzle, progress: Project
     dirtyRef.current = false;
     const { meta: currentMeta, progress: currentProgress, percent: currentPercent } = latestRef.current;
     void saveProgress({ ...currentMeta, percent: currentPercent, updatedAt: Date.now() }, currentProgress);
+  };
+
+  const saveNow = async (patch?: Partial<ProjectMeta>) => {
+    window.clearTimeout(saveTimerRef.current);
+    dirtyRef.current = false;
+    if (patch) latestRef.current = { ...latestRef.current, meta: { ...latestRef.current.meta, ...patch } };
+    const { meta: currentMeta, progress: currentProgress, percent: currentPercent } = latestRef.current;
+    await saveProgress({ ...currentMeta, percent: currentPercent, updatedAt: Date.now() }, currentProgress);
   };
 
   const flushThumbnail = () => {
@@ -76,4 +89,6 @@ export function useAutosave(meta: ProjectMeta, puzzle: Puzzle, progress: Project
       flushThumbnail();
     };
   }, []);
+
+  return { saveNow };
 }

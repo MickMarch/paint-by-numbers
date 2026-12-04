@@ -25,6 +25,8 @@ const TILT_REACH_SHARE = 0.25;
 const DRAG_FOLLOW = 0.35;
 /** A pinch that grows or shrinks past these ratios steps the zoom level. */
 const PINCH_STEP = { in: 1.25, out: 0.8 };
+/** A touch that barely moves and lifts quickly is a tap, which hides or shows the controls. */
+const TAP = { maxMovePx: 10, maxMs: 300 };
 /** Close-up zoom beyond this pans with one finger instead of swiping. */
 const PANNING_SCALE = 1.01;
 /** Each picture hangs a little crooked, the same way every time. */
@@ -63,6 +65,7 @@ interface Gesture {
   lastX: number;
   lastY: number;
   lastTime: number;
+  startTime: number;
   velocity: number;
   width: number;
   panning: boolean;
@@ -144,6 +147,7 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
   const [zoom, setZoom] = useState<ZoomLevel>('medium');
   const [dialog, setDialog] = useState<'shop' | 'options' | 'remake' | 'rename' | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [controlsHidden, setControlsHidden] = useState(false);
   const arrivalRef = useRef(props.arrivingId ?? null);
   /** Decor key of the room last built, and decor key plus id of the painting last shown in it. */
   const [builtRoom, setBuiltRoom] = useState<string | null>(null);
@@ -303,6 +307,7 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
       lastX: event.clientX,
       lastY: event.clientY,
       lastTime: event.timeStamp,
+      startTime: event.timeStamp,
       velocity: 0,
       width: stageRef.current?.clientWidth ?? 1,
       panning: zoom === 'in' && closeScaleRef.current > PANNING_SCALE,
@@ -357,7 +362,13 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
     const gesture = gestureRef.current;
     gestureRef.current = null;
     scene?.setPose(REST_POSE);
-    if (!gesture || gesture.panning) return;
+    if (!gesture) return;
+    const moved = Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY);
+    if (moved < TAP.maxMovePx && event.timeStamp - gesture.startTime < TAP.maxMs) {
+      setControlsHidden((hidden) => !hidden);
+      return;
+    }
+    if (gesture.panning) return;
     const share = (event.clientX - gesture.startX) / gesture.width;
     const stale = event.timeStamp - gesture.lastTime > FLICK_STALE_MS;
     const flicked = !stale && Math.abs(gesture.velocity) > FLICK_SPEED && Math.abs(share) > FLICK_MIN_SHARE;
@@ -477,7 +488,7 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
       )}
 
       {current && (
-        <footer className="showcase-footer">
+        <footer className={`showcase-footer${controlsHidden ? ' is-hidden' : ''}`} aria-hidden={controlsHidden}>
           <div className="showcase-nav">
             <button
               type="button"

@@ -1,6 +1,7 @@
 /**
  * Everything the showcase rooms can be decorated with, bought only with coins earned by finishing
- * paintings. There is no real money anywhere in the app. Each room has its own shop.
+ * paintings. There is no real money anywhere in the app. Rooms open as more paintings are finished,
+ * and each room has its own shop.
  */
 export type RoomId = 'kitchen' | 'corkboard' | 'gallery' | 'museum';
 export type SlotId = 'base' | 'holder' | 'frame' | 'surface' | 'light' | 'plate' | 'rope';
@@ -32,8 +33,8 @@ export interface RoomInfo {
   /** Header shown while the room is on screen. */
   title: string;
   description: string;
-  /** Coins to open the room; 0 for the starting room. */
-  price: number;
+  /** Finished paintings needed to open the room. Rooms are never bought. */
+  unlockAt: number;
   slots: SlotInfo[];
   signature: SignatureStyle;
   /** Rooms where art is stuck up by hand can hang it crooked. */
@@ -62,7 +63,7 @@ export const ROOMS: readonly RoomInfo[] = [
     label: 'Kitchen',
     title: 'On the fridge',
     description: 'Where every artist starts.',
-    price: 0,
+    unlockAt: 1,
     slots: [
       { id: 'base', label: 'Fridge', upgrades: true },
       { id: 'holder', label: 'Magnets', upgrades: false },
@@ -77,7 +78,7 @@ export const ROOMS: readonly RoomInfo[] = [
     label: 'Cork board',
     title: 'On the board',
     description: 'Pin it up with the rest.',
-    price: 50,
+    unlockAt: 20,
     slots: [
       { id: 'base', label: 'Board', upgrades: true },
       { id: 'holder', label: 'Pins', upgrades: false },
@@ -92,7 +93,7 @@ export const ROOMS: readonly RoomInfo[] = [
     label: 'Gallery',
     title: 'My gallery',
     description: 'Frames, canvas and a nameplate.',
-    price: 120,
+    unlockAt: 50,
     slots: [
       { id: 'base', label: 'Walls', upgrades: true },
       { id: 'frame', label: 'Frames', upgrades: false },
@@ -108,7 +109,7 @@ export const ROOMS: readonly RoomInfo[] = [
     label: 'Museum',
     title: 'My museum',
     description: 'For true masterpieces.',
-    price: 300,
+    unlockAt: 100,
     slots: [
       { id: 'base', label: 'Hall', upgrades: true },
       { id: 'rope', label: 'Rope', upgrades: true },

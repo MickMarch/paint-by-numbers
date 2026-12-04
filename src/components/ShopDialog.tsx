@@ -3,13 +3,15 @@ import { IS_DEV_CHANNEL } from '../channel';
 import { ROOMS, roomInfo, shopItem, slotItems, type SlotId } from '../studio/catalog';
 import {
   buyItem,
-  buyRoom,
+  devResetPurchases,
   enterRoom,
   equipItem,
+  finishedCount,
   grantCoins,
   missingUpgrade,
   ownsItem,
-  ownsRoom,
+  roomUnlocked,
+  setDevUnlockAll,
   type Wallet,
 } from '../storage/studio';
 import { swatch } from '../studio/swatches';
@@ -65,28 +67,29 @@ export function ShopDialog({ wallet, onWalletChange, onClose }: ShopDialogProps)
 
   const renderRooms = () =>
     ROOMS.map((option) => {
-      const owned = ownsRoom(wallet, option.id);
+      const unlocked = roomUnlocked(wallet, option.id);
       const here = option.id === wallet.room;
       return (
         <li key={option.id} className="shop-item">
           <span className="shop-sample" style={{ background: swatch(`room.${option.id}`) }} />
           <span className="shop-text">
             <strong>{option.label}</strong>
-            <span>{option.description}</span>
+            <span>
+              {unlocked
+                ? option.description
+                : `Opens at ${option.unlockAt} finished paintings (${finishedCount(wallet)} so far).`}
+            </span>
           </span>
           {here ? (
             <span className="shop-state">You are here</span>
-          ) : owned ? (
+          ) : unlocked ? (
             <button type="button" className="button" onClick={() => void apply(enterRoom(wallet, option.id))}>
               Go
             </button>
           ) : (
-            <PriceButton
-              price={option.price}
-              label={option.label}
-              affordable={wallet.coins >= option.price}
-              onBuy={() => void apply(buyRoom(wallet, option.id))}
-            />
+            <span className="shop-state" aria-label="Locked">
+              {finishedCount(wallet)}/{option.unlockAt}
+            </span>
           )}
         </li>
       );
@@ -129,13 +132,23 @@ export function ShopDialog({ wallet, onWalletChange, onClose }: ShopDialogProps)
         <CoinIcon /> <strong>{wallet.coins}</strong> coins. Finish paintings to earn more.
       </p>
       {IS_DEV_CHANNEL && (
-        <button
-          type="button"
-          className="button shop-test-coins"
-          onClick={() => void apply(grantCoins(wallet, TEST_COINS))}
-        >
-          Dev build: add {TEST_COINS} test coins
-        </button>
+        <div className="shop-dev">
+          <strong>Dev build testing</strong>
+          <button type="button" className="button" onClick={() => void apply(grantCoins(wallet, TEST_COINS))}>
+            Add {TEST_COINS} coins
+          </button>
+          <label className="options-toggle">
+            <input
+              type="checkbox"
+              checked={wallet.devUnlockAll}
+              onChange={(event) => void apply(setDevUnlockAll(wallet, event.target.checked))}
+            />
+            Unlock every room
+          </label>
+          <button type="button" className="button" onClick={() => void apply(devResetPurchases(wallet))}>
+            Reset all purchases
+          </button>
+        </div>
       )}
       <div className="segmented shop-tabs" role="tablist" aria-label="Shop sections">
         {room.slots.map((slot) => (

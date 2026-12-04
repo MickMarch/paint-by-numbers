@@ -2002,10 +2002,13 @@ body,
 
 
 
-.shop-test-coins {
-  width: 100%;
+.shop-dev {
+  display: grid;
+  gap: 8px;
   margin-bottom: 12px;
-  border-style: dashed;
+  padding: 10px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
 }
 
 .icon-button {

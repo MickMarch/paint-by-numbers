@@ -23,6 +23,7 @@ import {
   ringGeometry,
   type Layout,
   NAMEPLATE,
+  museumFloorY,
 } from './three-common';
 
 export interface PieceSpec {
@@ -551,8 +552,63 @@ function nameplate(spec: PieceSpec): THREE.Group | null {
     border.position.z = -NAMEPLATE.depth / 2;
     group.add(border);
   }
-  group.userData.height = height + (look.border ? 0.04 : 0);
+  const borderSize = look.border ? 0.04 : 0;
+  group.userData.height = height + borderSize;
+  group.userData.width = look.width + borderSize;
   return group;
+}
+
+/** A small reading stand on the museum floor, in front of the art and behind the rope. */
+const STAND = {
+  z: 0.45,
+  /** Height of the plate's center above the floor. */
+  height: 0.5,
+  /** Leans the plate back so it faces up toward the viewer. */
+  tilt: 0.6,
+  postRadius: 0.018,
+  /** The post stops short of the plate and sits behind it, so it never shows through. */
+  postGap: 0.02,
+  postBack: 0.012,
+  baseRadius: 0.08,
+  baseHeight: 0.025,
+  backingMargin: 0.025,
+  backingDepth: 0.02,
+  material: { color: 0x2b2420, metalness: 0.6, roughness: 0.45 },
+};
+
+function onStand(plate: THREE.Group, layout: Layout): THREE.Group {
+  const stand = new THREE.Group();
+  const material = new THREE.MeshStandardMaterial(STAND.material);
+  const floorY = museumFloorY(layout) - layout.artY;
+  const postHeight = STAND.height - STAND.baseHeight - STAND.postGap;
+  const post = mesh(new THREE.CylinderGeometry(STAND.postRadius, STAND.postRadius, postHeight, 12), material);
+  post.position.set(0, floorY + STAND.baseHeight + postHeight / 2, -STAND.postBack);
+  const base = mesh(
+    new THREE.CylinderGeometry(STAND.baseRadius * 0.8, STAND.baseRadius, STAND.baseHeight, 24),
+    material,
+  );
+  base.position.y = floorY + STAND.baseHeight / 2;
+
+  const head = new THREE.Group();
+  head.position.y = floorY + STAND.height;
+  head.rotation.x = -STAND.tilt;
+  const backing = mesh(
+    new RoundedBoxGeometry(
+      (plate.userData.width as number) + STAND.backingMargin * 2,
+      (plate.userData.height as number) + STAND.backingMargin * 2,
+      STAND.backingDepth,
+      2,
+      0.006,
+    ),
+    material,
+  );
+  backing.position.z = -STAND.backingDepth / 2;
+  plate.position.set(0, 0, NAMEPLATE.depth / 2);
+  head.add(backing, plate);
+
+  stand.add(post, base, head);
+  stand.position.z = STAND.z;
+  return stand;
 }
 
 /** Builds one painting for the current room, scaled to fit the screen at normal zoom. */
@@ -572,7 +628,9 @@ export async function buildPiece(spec: PieceSpec, layout: Layout, anisotropy: nu
   slot.add(pivot);
 
   const plate = crayon ? null : nameplate(spec);
-  if (plate) {
+  if (plate && spec.room === 'museum') {
+    slot.add(onStand(plate, layout));
+  } else if (plate) {
     plate.position.set(0, -(height * scale) / 2 - NAMEPLATE.gapBelow - plate.userData.height / 2, NAMEPLATE.depth / 2);
     slot.add(plate);
   }

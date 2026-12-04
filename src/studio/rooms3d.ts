@@ -1,4 +1,3 @@
-import { PLATE_ASPECT } from './signature';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { RoomId, RoomLook } from './catalog';
@@ -25,7 +24,9 @@ import {
   ringGeometry,
   type Layout,
   type TextureKey,
-  NAMEPLATE,
+  MUSEUM_BASEBOARD,
+  museumFloorY,
+  museumRailY,
 } from './three-common';
 
 const WALL_WIDTH = 16;
@@ -425,18 +426,11 @@ const MUSEUMS: Record<string, MuseumTier> = {
     pilasters: true,
   },
 };
-const WAINSCOT = { panelInset: 0.05, minHeight: 0.3, plateClearance: 0.05 };
-const MUSEUM_BASEBOARD = 0.16;
+const WAINSCOT = { panelInset: 0.05 };
 
-/**
- * The chair rail runs below the tallest nameplate, and the floor drops to leave the wainscot room,
- * so trim never crosses a nameplate.
- */
+/** Nameplates stand on the floor here, so the wall trim only has to clear the art. */
 function museumLayout(layout: Layout): { layout: Layout; railY: number } {
-  const plateBottom = layout.artY - layout.fitHeight / 2 - NAMEPLATE.gapBelow - NAMEPLATE.maxWidth / PLATE_ASPECT;
-  const railY = plateBottom - WAINSCOT.plateClearance;
-  const floorY = Math.min(layout.floorY, railY - WAINSCOT.minHeight - MUSEUM_BASEBOARD);
-  return { layout: { ...layout, floorY }, railY };
+  return { layout: { ...layout, floorY: museumFloorY(layout) }, railY: museumRailY(layout) };
 }
 const PANEL = { margin: 0.16, border: 0.07, depth: 0.03, bevel: 0.012, railGap: 0.03 };
 const CORNICE = { height: 1.32, layers: 3 };

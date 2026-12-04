@@ -8,6 +8,7 @@ import {
   type Equipped,
   type RoomId,
 } from '../studio/catalog';
+import { IS_DEV_CHANNEL } from '../channel';
 import { STORES, dbGet, dbPut } from './db';
 import { loadProject, type ProjectMeta } from './projects';
 
@@ -15,7 +16,6 @@ const WALLET_ID = 'wallet';
 /** Version 2 gave each room its own shop. Older wallets are started over. */
 const WALLET_VERSION = 2;
 const COMPLETE_PERCENT = 100;
-const ROOM_ITEM_PREFIX = 'room.';
 
 /** Coins, bought decorations and showcase options. One record per device. */
 export interface Wallet {
@@ -35,6 +35,8 @@ export interface Wallet {
   artistName: string;
   showSignature: boolean;
   showDate: boolean;
+  /** Dev builds only: opens every room regardless of paintings finished. */
+  devUnlockAll: boolean;
 }
 
 function emptyWallet(): Wallet {
@@ -52,6 +54,7 @@ function emptyWallet(): Wallet {
     artistName: '',
     showSignature: true,
     showDate: true,
+    devUnlockAll: false,
   };
 }
 
@@ -72,7 +75,8 @@ export async function loadWallet(): Promise<Wallet> {
   for (const room of Object.keys(equipped) as RoomId[]) {
     equipped[room] = { ...equipped[room], ...stored.equipped?.[room] };
   }
-  return { ...base, ...stored, equipped } as Wallet;
+  const wallet = { ...base, ...stored, equipped } as Wallet;
+  return roomUnlocked(wallet, wallet.room) ? wallet : { ...wallet, room: STARTING_ROOM };
 }
 
 async function paintingCoins(id: string): Promise<number> {
@@ -105,8 +109,13 @@ export async function rewardFinished(projects: ProjectMeta[]): Promise<{ wallet:
   return { wallet: await saveWallet(next), earned };
 }
 
-export function ownsRoom(wallet: Wallet, room: RoomId): boolean {
-  return roomInfo(room).price === 0 || wallet.owned.includes(ROOM_ITEM_PREFIX + room);
+/** Paintings ever finished on this device, including ones since deleted. */
+export function finishedCount(wallet: Wallet): number {
+  return Object.keys(wallet.finishedAt).length;
+}
+
+export function roomUnlocked(wallet: Wallet, room: RoomId): boolean {
+  return (IS_DEV_CHANNEL && wallet.devUnlockAll) || finishedCount(wallet) >= roomInfo(room).unlockAt;
 }
 
 export function ownsItem(wallet: Wallet, id: string): boolean {
@@ -145,26 +154,25 @@ export async function equipItem(wallet: Wallet, id: string): Promise<Wallet> {
   });
 }
 
-/** Opens a room for coins and moves the showcase there. Returns null when it cannot be afforded. */
-export async function buyRoom(wallet: Wallet, room: RoomId): Promise<Wallet | null> {
-  const price = roomInfo(room).price;
-  if (ownsRoom(wallet, room) || wallet.coins < price) return null;
-  return saveWallet({
-    ...wallet,
-    coins: wallet.coins - price,
-    owned: [...wallet.owned, ROOM_ITEM_PREFIX + room],
-    room,
-  });
-}
-
 export async function enterRoom(wallet: Wallet, room: RoomId): Promise<Wallet> {
-  return ownsRoom(wallet, room) ? saveWallet({ ...wallet, room }) : wallet;
+  return roomUnlocked(wallet, room) ? saveWallet({ ...wallet, room }) : wallet;
 }
 
 export type WalletOptions = Pick<Wallet, 'artistName' | 'showSignature' | 'showDate' | 'crooked'>;
 
 export async function updateOptions(wallet: Wallet, options: Partial<WalletOptions>): Promise<Wallet> {
   return saveWallet({ ...wallet, ...options });
+}
+
+/** Dev builds only: opens or closes every room for testing. */
+export async function setDevUnlockAll(wallet: Wallet, devUnlockAll: boolean): Promise<Wallet> {
+  const next = { ...wallet, devUnlockAll };
+  return saveWallet(roomUnlocked(next, next.room) ? next : { ...next, room: STARTING_ROOM });
+}
+
+/** Dev builds only: forgets every purchase so buying can be tested again. Coins are kept. */
+export async function devResetPurchases(wallet: Wallet): Promise<Wallet> {
+  return saveWallet({ ...wallet, owned: [], equipped: defaultEquipped() });
 }
 
 /** Adds coins without a painting; only offered on the dev channel for testing the shop. */

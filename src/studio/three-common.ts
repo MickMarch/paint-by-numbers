@@ -123,8 +123,20 @@ export function mesh(geometry: THREE.BufferGeometry, material: THREE.Material | 
   return result;
 }
 
-/** Nameplates hang this far below the art; rooms keep trim out of that space. */
-export const NAMEPLATE = { gapBelow: 0.07, depth: 0.008, maxWidth: 0.42 };
+/** Nameplates hang this far below the art in the gallery. */
+export const NAMEPLATE = { gapBelow: 0.07, depth: 0.008 };
+
+/** The museum's chair rail runs just under the tallest art; the floor drops to fit the wainscot. */
+const MUSEUM_FLOOR = { railGap: 0.06, wainscotMin: 0.3, baseboard: 0.16 };
+export const MUSEUM_BASEBOARD = MUSEUM_FLOOR.baseboard;
+
+export function museumRailY(layout: Layout): number {
+  return layout.artY - layout.fitHeight / 2 - MUSEUM_FLOOR.railGap;
+}
+
+export function museumFloorY(layout: Layout): number {
+  return Math.min(layout.floorY, museumRailY(layout) - MUSEUM_FLOOR.wainscotMin - MUSEUM_FLOOR.baseboard);
+}
 
 /** Room measurements that depend on the screen shape, shared by rooms and paintings. */
 export interface Layout {

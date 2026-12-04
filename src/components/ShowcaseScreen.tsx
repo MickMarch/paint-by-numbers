@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
 import { roomInfo, roomLook } from '../studio/catalog';
-import { finishedArtUrl } from '../studio/artImage';
+import { finishedArt } from '../studio/artImage';
 import type { ArtInfo, Decor, ShowcaseScene, ZoomLevel } from '../studio/scene3d';
 import type { ProjectMeta } from '../storage/projects';
 import type { Wallet } from '../storage/studio';
@@ -101,7 +101,7 @@ function useShowcaseScene(canvasRef: RefObject<HTMLCanvasElement | null>) {
     let cancelled = false;
     let observer: ResizeObserver | null = null;
     import('../studio/scene3d')
-      .then(({ createShowcaseScene }) => createShowcaseScene(canvas, finishedArtUrl))
+      .then(({ createShowcaseScene }) => createShowcaseScene(canvas, finishedArt))
       .then((value) => {
         if (cancelled) return value.dispose();
         created = value;
@@ -122,6 +122,8 @@ function useShowcaseScene(canvasRef: RefObject<HTMLCanvasElement | null>) {
   return { scene, state, setState };
 }
 
+const CURTAIN_MAX_MS = 12000;
+
 /** Finished paintings in a row along a room the player decorates with coins. */
 export function ShowcaseScreen(props: ShowcaseScreenProps) {
   const { finished, wallet } = props;
@@ -129,8 +131,10 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState<ZoomLevel>('medium');
   const [dialog, setDialog] = useState<'shop' | 'options' | 'remake' | null>(null);
-  const [decorReady, setDecorReady] = useState(false);
-  const [shownId, setShownId] = useState<string | null>(null);
+  /** Decor key of the room last built, and decor key plus id of the painting last shown in it. */
+  const [builtRoom, setBuiltRoom] = useState<string | null>(null);
+  const [shownKey, setShownKey] = useState<string | null>(null);
+  const [curtainExpired, setCurtainExpired] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const gestureRef = useRef<Gesture | null>(null);
@@ -176,21 +180,33 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
     [itemsKey],
   );
 
+  // Each result is tagged with the decoration it was built for, so a late or batched result can
+  // never open the curtain on a room that is still being built.
   useEffect(() => {
     if (!scene) return;
-    setDecorReady(false);
-    setShownId(null);
     scene.setDecor(decor).then(
-      () => setDecorReady(true),
+      () => setBuiltRoom(decorKey),
       () => setState('failed'),
     );
-  }, [scene, decor, setState]);
+  }, [scene, decor, decorKey, setState]);
 
   useEffect(() => {
-    if (!scene || !decorReady) return;
-    const id = items[safeIndex]?.id ?? null;
-    void scene.setGallery(items, safeIndex).then(() => setShownId(id));
-  }, [scene, decorReady, items, safeIndex]);
+    if (!scene) return;
+    const shown = `${decorKey}|${items[safeIndex]?.id}`;
+    void scene.setGallery(items, safeIndex).then(() => setShownKey(shown));
+  }, [scene, decorKey, items, safeIndex]);
+
+  const roomBuilt = builtRoom === decorKey;
+  const artShown = !current || shownKey === `${decorKey}|${current.id}`;
+  const curtainWaiting = !(roomBuilt && artShown);
+
+  // A slow phone still gets its room: the curtain lifts after a while even if a picture is late.
+  useEffect(() => {
+    setCurtainExpired(false);
+    if (!curtainWaiting) return;
+    const timer = window.setTimeout(() => setCurtainExpired(true), CURTAIN_MAX_MS);
+    return () => window.clearTimeout(timer);
+  }, [curtainWaiting, decorKey]);
 
   useEffect(() => {
     scene?.setZoom(zoom);
@@ -198,7 +214,7 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
   }, [scene, zoom]);
 
   // The curtain stays down until the room and the first picture are in place, so nothing pops in.
-  const ready = state === 'failed' || (decorReady && (!current || shownId !== null));
+  const ready = state === 'failed' || !curtainWaiting || curtainExpired;
 
   const go = (direction: Direction) => {
     const next = safeIndex + direction;

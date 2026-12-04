@@ -1,3 +1,4 @@
+import type { FinishedArt } from './artImage';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { RoomId, RoomLook } from './catalog';
@@ -98,7 +99,7 @@ interface Vec3 {
 
 export async function createShowcaseScene(
   canvas: HTMLCanvasElement,
-  artUrl: (id: string) => Promise<string | null>,
+  loadArt: (id: string) => Promise<FinishedArt | null>,
 ): Promise<ShowcaseScene> {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
@@ -266,11 +267,19 @@ export async function createShowcaseScene(
       const room = decor;
       const roomLayout = layout;
       const entry: Entry = { key, piece: null, ready: Promise.resolve(), lift: 0, rotX: 0, rotY: 0, roll: 0 };
-      entry.ready = artUrl(id)
-        .then((url) =>
-          url
+      entry.ready = loadArt(id)
+        .then((finished) =>
+          finished
             ? buildPiece(
-                { id, room: room.room, look: room.look, url, lines: art.lines, hang: room.crooked ? art.hang : 0 },
+                {
+                  id,
+                  room: room.room,
+                  look: room.look,
+                  url: finished.url,
+                  pixelArt: finished.pixelArt,
+                  lines: art.lines,
+                  hang: room.crooked ? art.hang : 0,
+                },
                 roomLayout,
                 anisotropy,
               )

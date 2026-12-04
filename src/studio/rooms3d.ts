@@ -1,3 +1,4 @@
+import { PLATE_ASPECT } from './signature';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { RoomId, RoomLook } from './catalog';
@@ -24,6 +25,7 @@ import {
   ringGeometry,
   type Layout,
   type TextureKey,
+  NAMEPLATE,
 } from './three-common';
 
 const WALL_WIDTH = 16;
@@ -123,7 +125,7 @@ const KITCHENS: Record<string, KitchenTier> = {
     wall: 0xfbe9dc,
   },
   steel: {
-    fridge: { color: 0xc3c9cf, metalness: 0.9, roughness: 0.32, clearcoat: 0, radius: 0.04, brushed: true },
+    fridge: { color: 0xc3c9cf, metalness: 0.85, roughness: 0.42, clearcoat: 0, radius: 0.04, brushed: true },
     handle: 'long',
     cabinet: { color: 0x3d4248 },
     floor: { color: 0xffffff, map: 'darkFloor', normal: 'darkFloorNormal', repeat: 4, roughness: 0.45 },
@@ -131,6 +133,7 @@ const KITCHENS: Record<string, KitchenTier> = {
   },
 };
 
+const BRUSHED = { repeat: 6, strength: 0.12 };
 const FRIDGE = { height: 2.7, depth: 0.7, margin: 0.14, freezerShare: 0.8, gap: 0.012 };
 const CABINET = { doorWidth: 0.55, seam: 0.012, knob: 0.025, top: 1.95 };
 const CHROME = new THREE.MeshStandardMaterial({ color: 0xe4e8ec, metalness: 1, roughness: 0.15 });
@@ -156,7 +159,11 @@ async function buildKitchen(look: RoomLook, layout: Layout): Promise<THREE.Group
     clearcoat: fridge.clearcoat,
     clearcoatRoughness: 0.25,
   });
-  if (fridge.brushed) enamel.normalMap = canvasTexture(brushedNormalCanvas(), false, 1, 4);
+  if (fridge.brushed) {
+    // Fine, faint streaks: strong ones read as stripes on a phone screen.
+    enamel.normalMap = canvasTexture(brushedNormalCanvas(), false, 1, BRUSHED.repeat);
+    enamel.normalScale.setScalar(BRUSHED.strength);
+  }
   const body = mesh(new RoundedBoxGeometry(fridgeWidth, FRIDGE.height, FRIDGE.depth, 5, fridge.radius), enamel);
   body.position.set(0, layout.floorY + FRIDGE.height / 2, WALL_Z - FRIDGE.depth / 2);
   group.add(body);
@@ -418,8 +425,20 @@ const MUSEUMS: Record<string, MuseumTier> = {
     pilasters: true,
   },
 };
-const WAINSCOT = { railHeight: 0.42, panelInset: 0.05 };
-const PANEL = { margin: 0.16, border: 0.07, depth: 0.03, bevel: 0.012 };
+const WAINSCOT = { panelInset: 0.05, minHeight: 0.3, plateClearance: 0.05 };
+const MUSEUM_BASEBOARD = 0.16;
+
+/**
+ * The chair rail runs below the tallest nameplate, and the floor drops to leave the wainscot room,
+ * so trim never crosses a nameplate.
+ */
+function museumLayout(layout: Layout): { layout: Layout; railY: number } {
+  const plateBottom = layout.artY - layout.fitHeight / 2 - NAMEPLATE.gapBelow - NAMEPLATE.maxWidth / PLATE_ASPECT;
+  const railY = plateBottom - WAINSCOT.plateClearance;
+  const floorY = Math.min(layout.floorY, railY - WAINSCOT.minHeight - MUSEUM_BASEBOARD);
+  return { layout: { ...layout, floorY }, railY };
+}
+const PANEL = { margin: 0.16, border: 0.07, depth: 0.03, bevel: 0.012, railGap: 0.03 };
 const CORNICE = { height: 1.32, layers: 3 };
 
 function trimMaterial(color: number, gold: boolean): THREE.MeshStandardMaterial {
@@ -430,24 +449,24 @@ function trimMaterial(color: number, gold: boolean): THREE.MeshStandardMaterial 
   });
 }
 
-async function buildMuseum(look: RoomLook, layout: Layout): Promise<THREE.Group> {
+async function buildMuseum(look: RoomLook, screenLayout: Layout): Promise<THREE.Group> {
+  const { layout, railY } = museumLayout(screenLayout);
   const group = new THREE.Group();
   const tier = MUSEUMS[look.base ?? 'plain'] ?? MUSEUMS.plain;
   await addWallAndFloor(group, layout, tier.wall, tier.floor);
-  addBaseboard(group, layout, tier.baseboard, 0.16);
+  addBaseboard(group, layout, tier.baseboard, MUSEUM_BASEBOARD);
   const xs = slotXs(layout);
 
   if (tier.wainscot !== undefined) {
     const trim = trimMaterial(tier.wainscot, false);
-    const railY = layout.floorY + layout.halfHeight * WAINSCOT.railHeight;
     const rail = mesh(new THREE.BoxGeometry(WALL_WIDTH, 0.04, 0.035), trim, false);
     rail.position.set(0, railY, WALL_Z + 0.0175);
     group.add(rail);
-    const panelH = railY - layout.floorY - 0.16 - WAINSCOT.panelInset * 2;
+    const panelH = railY - layout.floorY - MUSEUM_BASEBOARD - WAINSCOT.panelInset * 2;
     const panelW = layout.spacing / 2 - WAINSCOT.panelInset * 2;
     for (const x of xs.flatMap((center) => [center - layout.spacing / 4, center + layout.spacing / 4])) {
       const panel = mesh(ringGeometry(panelW, panelH, panelW - 0.06, panelH - 0.06, 0.015, 0.005), trim, false);
-      panel.position.set(x, layout.floorY + 0.16 + WAINSCOT.panelInset + panelH / 2, WALL_Z);
+      panel.position.set(x, layout.floorY + MUSEUM_BASEBOARD + WAINSCOT.panelInset + panelH / 2, WALL_Z);
       group.add(panel);
     }
   }
@@ -455,13 +474,16 @@ async function buildMuseum(look: RoomLook, layout: Layout): Promise<THREE.Group>
   if (tier.panel) {
     const trim = trimMaterial(tier.panel.color, tier.panel.gold);
     const innerW = (layout.fitHalfWidth + PANEL.margin) * 2;
-    const innerH = layout.fitHeight + PANEL.margin * 2 + 0.2;
+    // From just above the chair rail (clearing the nameplate) to a margin over the tallest art.
+    const innerBottom = railY + PANEL.railGap + PANEL.border;
+    const innerTop = layout.artY + layout.fitHeight / 2 + PANEL.margin;
+    const innerH = innerTop - innerBottom;
     for (const x of xs) {
       const panel = mesh(
         ringGeometry(innerW + PANEL.border * 2, innerH + PANEL.border * 2, innerW, innerH, PANEL.depth, PANEL.bevel),
         trim,
       );
-      panel.position.set(x, layout.artY - 0.1, WALL_Z);
+      panel.position.set(x, (innerTop + innerBottom) / 2, WALL_Z);
       group.add(panel);
     }
   }
@@ -732,7 +754,8 @@ export function buildLights(room: RoomId, look: RoomLook, layout: Layout): RoomL
   }
   if (style.fairy) {
     const width = layout.spacing * 3;
-    const y = layout.artY + (layout.fitHeight * (CORKBOARDS[look.base ?? 'basic'] ?? CORKBOARDS.basic).heightShare) / 2 - 0.05;
+    const y =
+      layout.artY + (layout.fitHeight * (CORKBOARDS[look.base ?? 'basic'] ?? CORKBOARDS.basic).heightShare) / 2 - 0.05;
     const bulb = new THREE.MeshStandardMaterial({ color: 0xffe2a0, emissive: 0xffb84d, emissiveIntensity: 2.5 });
     for (let i = 0; i <= FAIRY.bulbs; i++) {
       const t = i / FAIRY.bulbs;

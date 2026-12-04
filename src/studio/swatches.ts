@@ -87,7 +87,6 @@ const PAPER_SWATCHES: Record<string, string> = {
   printer: PAPER('#ffffff'),
   sketch: PAPER('#f7f1e3'),
   cardstock: PAPER('#fbf8f0'),
-  laminated: 'linear-gradient(125deg, #ffffff 30%, #e6f1f8 45%, #ffffff 60%), #fff',
   art: 'radial-gradient(circle at 30% 30%, rgb(0 0 0 / 0.05) 0 1px, transparent 2px) 0 0 / 5px 5px, #f3ead6',
 };
 

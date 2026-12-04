@@ -124,17 +124,15 @@ export const ROOMS: readonly RoomInfo[] = [
 
 type ItemSpec = [key: string, label: string, description: string, price: number];
 
-const PAPERS: ItemSpec[] = [
-  ['printer', 'Printer paper', 'Thin and well loved.', 0],
-  ['sketch', 'Sketch paper', 'A little thicker, a little warmer.', 8],
-  ['cardstock', 'Card stock', 'Stiff enough to stay flat.', 15],
-  ['art', 'Art paper', 'Thick, creamy and textured.', 25],
-];
-
-const BOARD_PAPERS: ItemSpec[] = [
-  ...PAPERS,
-  ['laminated', 'Laminated', 'Sealed in glossy plastic, safe from spills.', 35],
-];
+/** The same papers in both rooms; each room up the ladder charges a little more. */
+function papers([sketch, cardstock, art]: [number, number, number]): ItemSpec[] {
+  return [
+    ['printer', 'Printer paper', 'Thin and well loved.', 0],
+    ['sketch', 'Sketch paper', 'A little thicker, a little warmer.', sketch],
+    ['cardstock', 'Card stock', 'Stiff enough to stay flat.', cardstock],
+    ['art', 'Art paper', 'Thick, creamy and textured.', art],
+  ];
+}
 
 const SPECS: Record<RoomId, Partial<Record<SlotId, ItemSpec[]>>> = {
   kitchen: {
@@ -151,7 +149,7 @@ const SPECS: Record<RoomId, Partial<Record<SlotId, ItemSpec[]>>> = {
       ['heart', 'Heart magnet', 'A shiny red heart.', 15],
       ['star', 'Gold star magnet', 'For the best work.', 25],
     ],
-    surface: PAPERS,
+    surface: papers([8, 15, 25]),
     light: [
       ['kitchen', 'Kitchen light', 'Bright and homey.', 0],
       ['night', 'Night light', 'Late night snack lighting.', 10],
@@ -161,21 +159,21 @@ const SPECS: Record<RoomId, Partial<Record<SlotId, ItemSpec[]>>> = {
     base: [
       ['basic', 'Basic board', 'Plain cork with a metal edge.', 0],
       ['pine', 'Pine frame', 'A light wood border.', 20],
-      ['oak', 'Oak frame', 'A wide dark oak border.', 40],
-      ['grand', 'Grand board', 'Big, with brass corners.', 65],
+      ['oak', 'Oak frame', 'A wide dark oak border.', 45],
+      ['grand', 'Grand board', 'Big, with brass corners.', 75],
     ],
     holder: [
       ['pushpin', 'Push pin', 'One pin in the middle.', 0],
-      ['map', 'Map pins', 'Round heads in two corners.', 5],
-      ['brass', 'Brass tacks', 'Four shiny corners.', 10],
-      ['pearl', 'Pearl pins', 'Fancy pearl heads.', 18],
+      ['map', 'Map pins', 'Round heads in two corners.', 6],
+      ['brass', 'Brass tacks', 'Four shiny corners.', 12],
+      ['pearl', 'Pearl pins', 'Fancy pearl heads.', 30],
     ],
-    surface: BOARD_PAPERS,
+    surface: papers([10, 18, 30]),
     light: [
       ['room', 'Room light', 'Plain and simple.', 0],
-      ['desk', 'Desk lamp', 'A warm lamp from below.', 10],
-      ['fairy', 'Fairy lights', 'A string of tiny bulbs.', 20],
-      ['night', 'Moonlight', 'Cool light through a window.', 10],
+      ['desk', 'Desk lamp', 'A warm lamp from below.', 12],
+      ['fairy', 'Fairy lights', 'A string of tiny bulbs.', 24],
+      ['night', 'Moonlight', 'Cool light through a window.', 14],
     ],
   },
   gallery: {
@@ -187,58 +185,58 @@ const SPECS: Record<RoomId, Partial<Record<SlotId, ItemSpec[]>>> = {
     ],
     frame: [
       ['thin-black', 'Thin black frame', 'Simple and neat.', 0],
-      ['pine', 'Pine frame', 'Light wood.', 15],
-      ['oak', 'Oak frame', 'Wide warm wood.', 30],
-      ['float', 'Float frame', 'The art floats inside.', 50],
+      ['pine', 'Pine frame', 'Light wood.', 20],
+      ['oak', 'Oak frame', 'Wide warm wood.', 35],
+      ['float', 'Float frame', 'The art floats inside.', 55],
     ],
     surface: [
       ['print', 'Paper print', 'Behind a mat.', 0],
-      ['thin-canvas', 'Thin canvas', 'Stretched canvas, white edges.', 20],
-      ['wrap', 'Gallery wrap', 'Deep canvas, the art wraps around.', 45],
+      ['thin-canvas', 'Thin canvas', 'Stretched canvas, white edges.', 25],
+      ['wrap', 'Gallery wrap', 'Deep canvas, the art wraps around.', 50],
     ],
     light: [
       ['daylight', 'Daylight', 'Soft and even.', 0],
-      ['spotlight', 'Spotlight', 'A warm pool of light.', 25],
-      ['sunset', 'Sunset', 'Golden light from the side.', 40],
+      ['spotlight', 'Spotlight', 'A warm pool of light.', 30],
+      ['sunset', 'Sunset', 'Golden light from the side.', 45],
     ],
     plate: [
       ['label', 'Paper label', 'A printed card.', 0],
-      ['acrylic', 'Acrylic plate', 'Glossy black.', 15],
-      ['aluminum', 'Brushed aluminum', 'Engraved metal.', 35],
+      ['acrylic', 'Acrylic plate', 'Glossy black.', 20],
+      ['aluminum', 'Brushed aluminum', 'Engraved metal.', 40],
     ],
   },
   museum: {
     base: [
       ['plain', 'Plain hall', 'It is a start.', 0],
-      ['panelled', 'Panelled hall', 'Red walls and white mouldings.', 60],
-      ['marble', 'Marble hall', 'Carved panels and a marble floor.', 120],
-      ['gilded', 'Gilded hall', 'Gold carvings everywhere.', 200],
+      ['panelled', 'Panelled hall', 'Red walls and white mouldings.', 70],
+      ['marble', 'Marble hall', 'Carved panels and a marble floor.', 130],
+      ['gilded', 'Gilded hall', 'Gold carvings everywhere.', 210],
     ],
     rope: [
       ['plain', 'Plain rope', 'Keeps people back.', 0],
-      ['velvet', 'Velvet rope', 'Red velvet and brass posts.', 40],
-      ['royal', 'Royal rope', 'Thick crimson and gold posts.', 80],
+      ['velvet', 'Velvet rope', 'Red velvet and brass posts.', 50],
+      ['royal', 'Royal rope', 'Thick crimson and gold posts.', 90],
     ],
     frame: [
       ['walnut', 'Walnut frame', 'Dark and dignified.', 0],
-      ['gilt', 'Gilt frame', 'Classic gold.', 50],
-      ['ornate', 'Ornate frame', 'Carved gold layers.', 100],
-      ['baroque', 'Baroque frame', 'Deep, heavy, magnificent.', 160],
+      ['gilt', 'Gilt frame', 'Classic gold.', 60],
+      ['ornate', 'Ornate frame', 'Carved gold layers.', 110],
+      ['baroque', 'Baroque frame', 'Deep, heavy, magnificent.', 170],
     ],
     surface: [
       ['fine', 'Fine canvas', 'Tight weave, white edges.', 0],
-      ['linen', 'Linen', 'Natural linen sides.', 40],
-      ['deep', 'Deep varnished', 'Thick, with a soft gloss.', 80],
+      ['linen', 'Linen', 'Natural linen sides.', 55],
+      ['deep', 'Deep varnished', 'Thick, with a soft gloss.', 95],
     ],
     light: [
       ['daytime', 'Daytime', 'Light from high windows.', 0],
-      ['spotlight', 'Spotlight', 'One focused beam.', 40],
-      ['double', 'Double spotlight', 'Two beams cross the art.', 70],
+      ['spotlight', 'Spotlight', 'One focused beam.', 50],
+      ['double', 'Double spotlight', 'Two beams cross the art.', 85],
     ],
     plate: [
       ['brass', 'Brass plate', 'Polished brass.', 0],
-      ['bronze', 'Engraved bronze', 'Deep engraved letters.', 40],
-      ['goldleaf', 'Gold leaf plate', 'Gilded with a carved border.', 80],
+      ['bronze', 'Engraved bronze', 'Deep engraved letters.', 45],
+      ['goldleaf', 'Gold leaf plate', 'Gilded with a carved border.', 90],
     ],
   },
 };

@@ -1,4 +1,4 @@
-import { finishedArtUrl } from './artImage';
+import { finishedArt } from './artImage';
 
 /** Gives the gallery time to settle before warming up the showcase. */
 const IDLE_FALLBACK_MS = 1500;
@@ -21,6 +21,6 @@ export function preloadShowcase(firstFinishedId: string | undefined): () => void
   return whenIdle(() => {
     void import('./scene3d').then(({ preloadDecor }) => preloadDecor()).catch(() => undefined);
     void import('./signature').then(({ loadCrayonFont }) => loadCrayonFont()).catch(() => undefined);
-    if (firstFinishedId) void finishedArtUrl(firstFinishedId);
+    if (firstFinishedId) void finishedArt(firstFinishedId);
   });
 }

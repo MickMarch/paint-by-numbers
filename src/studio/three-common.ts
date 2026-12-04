@@ -123,6 +123,9 @@ export function mesh(geometry: THREE.BufferGeometry, material: THREE.Material | 
   return result;
 }
 
+/** Nameplates hang this far below the art; rooms keep trim out of that space. */
+export const NAMEPLATE = { gapBelow: 0.07, depth: 0.008, maxWidth: 0.42 };
+
 /** Room measurements that depend on the screen shape, shared by rooms and paintings. */
 export interface Layout {
   /** Half the visible width and height at the plane of the art, at normal zoom. */

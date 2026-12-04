@@ -1662,9 +1662,10 @@ body,
 .showcase {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   height: calc(100dvh - var(--channel-banner-height));
-  overflow: hidden;
+  overflow: clip;
   background: linear-gradient(#f7efe1, #efe3cf);
 }
 

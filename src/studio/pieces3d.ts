@@ -22,6 +22,7 @@ import {
   repeated,
   ringGeometry,
   type Layout,
+  NAMEPLATE,
 } from './three-common';
 
 export interface PieceSpec {
@@ -29,6 +30,8 @@ export interface PieceSpec {
   room: RoomId;
   look: RoomLook;
   url: string;
+  /** Bead grid art keeps its own look: no paper grain, crumples or canvas weave. */
+  pixelArt: boolean;
   lines: SignatureLines;
   /** Radians the picture hangs crooked. */
   hang: number;
@@ -51,8 +54,6 @@ interface PaperStyle {
   color: number;
   grain?: [scale: number, strength: number];
   thickness: number;
-  /** Sealed in clear plastic: smooth and glossy. */
-  laminated?: boolean;
 }
 
 const PAPERS: Record<string, PaperStyle> = {
@@ -60,8 +61,14 @@ const PAPERS: Record<string, PaperStyle> = {
   sketch: { crinkle: 0.55, color: 0xfbf6ea, grain: [18, 1], thickness: 0.002 },
   cardstock: { crinkle: 0.18, color: 0xffffff, thickness: 0.006 },
   art: { crinkle: 0.08, color: 0xfaf3e3, grain: [10, 1.6], thickness: 0.01 },
-  laminated: { crinkle: 0.04, color: 0xffffff, thickness: 0.004, laminated: true },
 };
+
+/** Pixel art stays flat and untinted on any paper; only the sheet's thickness carries over. */
+const PIXEL_ART_PAPER = (paper: PaperStyle): PaperStyle => ({
+  crinkle: 0,
+  color: 0xffffff,
+  thickness: paper.thickness,
+});
 
 const CRUMPLE = {
   segments: 80,
@@ -106,11 +113,8 @@ function crumpledGeometry(width: number, height: number, seed: number, amount: n
   return geometry;
 }
 
-const LAMINATE = { roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.12 };
-
 function paperMaterial(map: THREE.Texture, style: PaperStyle, normal?: HTMLCanvasElement): THREE.MeshStandardMaterial {
-  if (style.laminated) return new THREE.MeshPhysicalMaterial({ map, color: style.color, metalness: 0, ...LAMINATE });
-  // Plain paper is matte: no clear coat or sheen, so it never looks plastic.
+  // Paper is matte: no clear coat or sheen, so it never looks plastic.
   const material = new THREE.MeshStandardMaterial({ map, color: style.color, roughness: 0.97, metalness: 0 });
   if (normal) material.normalMap = canvasTexture(normal, false, 3, 3);
   return material;
@@ -269,7 +273,8 @@ async function paperBody(spec: PieceSpec, image: HTMLCanvasElement, anisotropy: 
   const long = Math.max(image.width, image.height);
   const width = image.width / long;
   const height = image.height / long;
-  const style = PAPERS[spec.look.surface ?? 'printer'] ?? PAPERS.printer;
+  const paper = PAPERS[spec.look.surface ?? 'printer'] ?? PAPERS.printer;
+  const style = spec.pixelArt ? PIXEL_ART_PAPER(paper) : paper;
   const seed = hashSeed(spec.id);
   const map = canvasTexture(image, true);
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
@@ -407,6 +412,9 @@ function canvasSides(style: CanvasStyle, map: THREE.Texture): THREE.Material[] {
   ];
 }
 
+const CANVAS_WEAVE_STRENGTH = 0.6;
+const VARNISH_SHINE = 1.4;
+
 async function framedBody(spec: PieceSpec, image: HTMLCanvasElement, anisotropy: number) {
   const body = new THREE.Group();
   const long = Math.max(image.width, image.height);
@@ -424,11 +432,13 @@ async function framedBody(spec: PieceSpec, image: HTMLCanvasElement, anisotropy:
   if (canvasStyle) {
     const front = new THREE.MeshStandardMaterial({
       map,
-      roughness: canvasStyle.varnish ? 0.45 : 0.9,
-      normalMap: canvasTexture(weaveNormalCanvas(canvasStyle.threads), false, 1, 1),
-      normalScale: new THREE.Vector2(0.6, 0.6),
+      roughness: canvasStyle.varnish && !spec.pixelArt ? 0.45 : 0.9,
     });
-    if (canvasStyle.varnish) front.envMapIntensity = 1.4;
+    if (!spec.pixelArt) {
+      front.normalMap = canvasTexture(weaveNormalCanvas(canvasStyle.threads), false, 1, 1);
+      front.normalScale.setScalar(CANVAS_WEAVE_STRENGTH);
+      if (canvasStyle.varnish) front.envMapIntensity = VARNISH_SHINE;
+    }
     const back = new THREE.MeshStandardMaterial({ color: 0x9c8a6c, roughness: 1 });
     const box = mesh(new THREE.BoxGeometry(artW, artH, canvasStyle.depth), [
       ...canvasSides(canvasStyle, map),
@@ -517,7 +527,6 @@ const PLATES: Record<string, PlateLook> = {
     width: 0.42,
   },
 };
-const PLATE = { depth: 0.008, gapBelow: 0.07 };
 
 function nameplate(spec: PieceSpec): THREE.Group | null {
   const look = PLATES[`${spec.room}.${spec.look.plate}`];
@@ -530,16 +539,16 @@ function nameplate(spec: PieceSpec): THREE.Group | null {
   const plain = new Material(look.material);
   const front = new Material({ ...look.material, map: face });
   if (look.brushed) front.normalMap = canvasTexture(brushedNormalCanvas(), false, 2, 1);
-  const plate = mesh(new RoundedBoxGeometry(look.width, height, PLATE.depth, 2, 0.003), plain);
+  const plate = mesh(new RoundedBoxGeometry(look.width, height, NAMEPLATE.depth, 2, 0.003), plain);
   const faceMesh = mesh(new THREE.PlaneGeometry(look.width - 0.006, height - 0.006), front, false);
-  faceMesh.position.z = PLATE.depth / 2 + LAYER_GAP / 2;
+  faceMesh.position.z = NAMEPLATE.depth / 2 + LAYER_GAP / 2;
   group.add(plate, faceMesh);
   if (look.border) {
     const border = mesh(
-      ringGeometry(look.width + 0.04, height + 0.04, look.width, height, PLATE.depth * 2, 0.006),
+      ringGeometry(look.width + 0.04, height + 0.04, look.width, height, NAMEPLATE.depth * 2, 0.006),
       new THREE.MeshStandardMaterial({ ...GOLD, normalMap: canvasTexture(ornamentNormalCanvas(), false, 3, 3) }),
     );
-    border.position.z = -PLATE.depth / 2;
+    border.position.z = -NAMEPLATE.depth / 2;
     group.add(border);
   }
   group.userData.height = height + (look.border ? 0.04 : 0);
@@ -564,7 +573,7 @@ export async function buildPiece(spec: PieceSpec, layout: Layout, anisotropy: nu
 
   const plate = crayon ? null : nameplate(spec);
   if (plate) {
-    plate.position.set(0, -(height * scale) / 2 - PLATE.gapBelow - plate.userData.height / 2, PLATE.depth / 2);
+    plate.position.set(0, -(height * scale) / 2 - NAMEPLATE.gapBelow - plate.userData.height / 2, NAMEPLATE.depth / 2);
     slot.add(plate);
   }
   return {

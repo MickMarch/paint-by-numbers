@@ -143,6 +143,14 @@ export async function saveProgress(meta: ProjectMeta, progress: ProjectProgress)
   ]);
 }
 
+/** Renames a painting without touching its dates, so it keeps its place in every list. */
+export async function renameProject(id: string, name: string): Promise<void> {
+  const meta = await dbGet<ProjectMeta>(STORES.meta, id);
+  if (!meta) return;
+  const renamed: ProjectMeta = { ...meta, name };
+  await dbPut(STORES.meta, renamed);
+}
+
 export async function saveThumbnail(id: string, blob: Blob): Promise<void> {
   const record: ThumbRecord = { id, blob };
   await dbPut(STORES.thumbs, record);

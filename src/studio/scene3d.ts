@@ -37,6 +37,8 @@ const DRAG_TURN = 0.6;
 const DRAG_ROLL = 0.15;
 /** Higher follows the finger more tightly. */
 const SMOOTHING_RATE = 11;
+/** A newly finished painting starts near the viewer and settles onto the wall, more slowly. */
+const ARRIVAL = { rate: 2.2, z: 1.3, y: 0.25, turn: 0.5, roll: 0.3 };
 const SETTLE_EPSILON = 0.0005;
 const MS_PER_SECOND = 1000;
 const MAX_FRAME_SECONDS = 0.05;
@@ -71,6 +73,10 @@ export interface ShowcaseScene {
   setZoom(level: ZoomLevel): void;
   /** Pinch and pan in close-up: multiplies the zoom and moves by screen pixels. Returns the zoom. */
   closeUp(factor: number, dxPx: number, dyPx: number): number;
+  /** Holds this painting in front of the viewer once built, until `releaseArrival`. */
+  prepareArrival(id: string): void;
+  /** Lets the waiting painting fly onto the wall. */
+  releaseArrival(): void;
   resize(width: number, height: number): void;
   dispose(): void;
 }
@@ -89,6 +95,8 @@ interface Entry {
   rotX: number;
   rotY: number;
   roll: number;
+  /** 1 while a new painting waits in front of the viewer, easing to 0 as it hangs. */
+  arrival: number;
 }
 
 interface Vec3 {
@@ -138,6 +146,8 @@ export async function createShowcaseScene(
   let frameId = 0;
   let lastTime = 0;
   let disposed = false;
+  let arrivingId: string | null = null;
+  let arrivalHeld = false;
 
   const computeLayout = (aspect: number): Layout => {
     const halfHeight = tanHalfFov * (CAMERA.z - WALL_Z);
@@ -192,10 +202,11 @@ export async function createShowcaseScene(
     const seconds = lastTime ? Math.min((time - lastTime) / MS_PER_SECOND, MAX_FRAME_SECONDS) : 0;
     lastTime = time;
     const blend = 1 - Math.exp(-SMOOTHING_RATE * seconds);
+    const arrivalBlend = 1 - Math.exp(-ARRIVAL.rate * seconds);
     let moving = false;
-    const approach = (now: number, goal: number) => {
+    const approach = (now: number, goal: number, rate = blend) => {
       if (Math.abs(goal - now) > SETTLE_EPSILON) moving = true;
-      return now + (goal - now) * blend;
+      return now + (goal - now) * rate;
     };
 
     const goal = cameraGoal();
@@ -216,10 +227,16 @@ export async function createShowcaseScene(
       entry.rotX = approach(entry.rotX, held ? pose.y * MAX_TILT : 0);
       entry.rotY = approach(entry.rotY, (held ? pose.x * MAX_TILT : 0) + drag * DRAG_TURN);
       entry.roll = approach(entry.roll, -drag * DRAG_ROLL);
+      if (!arrivalHeld || entry.arrival === 0) entry.arrival = approach(entry.arrival, 0, arrivalBlend);
       const pivot = entry.piece?.pivot;
       if (pivot) {
-        pivot.position.z = entry.lift;
-        pivot.rotation.set(entry.rotX, entry.rotY, (pivot.userData.hang as number) + entry.roll);
+        const a = entry.arrival;
+        pivot.position.set(0, a * ARRIVAL.y, entry.lift + a * ARRIVAL.z);
+        pivot.rotation.set(
+          entry.rotX,
+          entry.rotY + a * ARRIVAL.turn,
+          (pivot.userData.hang as number) + entry.roll + a * ARRIVAL.roll,
+        );
       }
     }
     renderer.render(scene, camera);
@@ -266,7 +283,16 @@ export async function createShowcaseScene(
       const key = pieceKey(art);
       const room = decor;
       const roomLayout = layout;
-      const entry: Entry = { key, piece: null, ready: Promise.resolve(), lift: 0, rotX: 0, rotY: 0, roll: 0 };
+      const entry: Entry = {
+        key,
+        piece: null,
+        ready: Promise.resolve(),
+        lift: 0,
+        rotX: 0,
+        rotY: 0,
+        roll: 0,
+        arrival: 0,
+      };
       entry.ready = loadArt(id)
         .then((finished) =>
           finished
@@ -292,6 +318,7 @@ export async function createShowcaseScene(
             return;
           }
           piece.pivot.userData.hang = piece.pivot.rotation.z;
+          if (id === arrivingId) entry.arrival = 1;
           const position = items.findIndex((item) => item.id === id);
           piece.slot.position.set(position * spacing, roomLayout.artY, WALL_Z);
           entry.piece = piece;
@@ -357,6 +384,18 @@ export async function createShowcaseScene(
       clampPan(distance);
       wake();
       return close.scale;
+    },
+    prepareArrival(id) {
+      arrivingId = id;
+      arrivalHeld = true;
+      const entry = entries.get(id);
+      if (entry?.piece) entry.arrival = 1;
+      wake();
+    },
+    releaseArrival() {
+      arrivingId = null;
+      arrivalHeld = false;
+      wake();
     },
     resize(width, height) {
       renderer.setSize(width, height, false);

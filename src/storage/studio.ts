@@ -1,4 +1,5 @@
 import {
+  ROOMS,
   STARTING_ROOM,
   coinsForColors,
   defaultEquipped,
@@ -30,6 +31,8 @@ export interface Wallet {
   baselineDone: boolean;
   owned: string[];
   room: RoomId;
+  /** Rooms the player has opened, so newly unlocked ones can be marked as new. */
+  seenRooms: RoomId[];
   equipped: Equipped;
   crooked: Partial<Record<RoomId, boolean>>;
   artistName: string;
@@ -49,6 +52,7 @@ function emptyWallet(): Wallet {
     baselineDone: false,
     owned: [],
     room: STARTING_ROOM,
+    seenRooms: [STARTING_ROOM],
     equipped: defaultEquipped(),
     crooked: { kitchen: true, corkboard: true },
     artistName: '',
@@ -155,7 +159,18 @@ export async function equipItem(wallet: Wallet, id: string): Promise<Wallet> {
 }
 
 export async function enterRoom(wallet: Wallet, room: RoomId): Promise<Wallet> {
-  return roomUnlocked(wallet, room) ? saveWallet({ ...wallet, room }) : wallet;
+  if (!roomUnlocked(wallet, room)) return wallet;
+  const seenRooms = wallet.seenRooms.includes(room) ? wallet.seenRooms : [...wallet.seenRooms, room];
+  return saveWallet({ ...wallet, room, seenRooms });
+}
+
+/** Rooms the player can visit right now. Locked rooms stay hidden so each one is a surprise. */
+export function unlockedRooms(wallet: Wallet): RoomId[] {
+  return ROOMS.filter((room) => roomUnlocked(wallet, room.id)).map((room) => room.id);
+}
+
+export function isNewRoom(wallet: Wallet, room: RoomId): boolean {
+  return roomUnlocked(wallet, room) && !wallet.seenRooms.includes(room);
 }
 
 export type WalletOptions = Pick<Wallet, 'artistName' | 'showSignature' | 'showDate' | 'crooked'>;

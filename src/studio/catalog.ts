@@ -30,8 +30,6 @@ export interface SlotInfo {
 export interface RoomInfo {
   id: RoomId;
   label: string;
-  /** Header shown while the room is on screen. */
-  title: string;
   description: string;
   /** Finished paintings needed to open the room. Rooms are never bought. */
   unlockAt: number;
@@ -61,7 +59,6 @@ export const ROOMS: readonly RoomInfo[] = [
   {
     id: 'kitchen',
     label: 'Kitchen',
-    title: 'On the fridge',
     description: 'Where every artist starts.',
     unlockAt: 1,
     slots: [
@@ -76,7 +73,6 @@ export const ROOMS: readonly RoomInfo[] = [
   {
     id: 'corkboard',
     label: 'Cork board',
-    title: 'On the board',
     description: 'Pin it up with the rest.',
     unlockAt: 20,
     slots: [
@@ -91,7 +87,6 @@ export const ROOMS: readonly RoomInfo[] = [
   {
     id: 'gallery',
     label: 'Gallery',
-    title: 'My gallery',
     description: 'Frames, canvas and a nameplate.',
     unlockAt: 50,
     slots: [
@@ -107,7 +102,6 @@ export const ROOMS: readonly RoomInfo[] = [
   {
     id: 'museum',
     label: 'Museum',
-    title: 'My museum',
     description: 'For true masterpieces.',
     unlockAt: 100,
     slots: [

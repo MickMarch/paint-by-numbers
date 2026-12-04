@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
-import { roomInfo, roomLook } from '../studio/catalog';
+import { roomInfo, roomLook, type RoomId } from '../studio/catalog';
 import { finishedArt } from '../studio/artImage';
 import type { ArtInfo, Decor, ShowcaseScene, ZoomLevel } from '../studio/scene3d';
 import type { ProjectMeta } from '../storage/projects';
-import type { Wallet } from '../storage/studio';
+import { enterRoom, isNewRoom, unlockedRooms, type Wallet } from '../storage/studio';
+import { swatch } from '../studio/swatches';
 import { CoinIcon } from './CoinIcon';
 import { RemakeDialog, type RemakeMode } from './RemakeDialog';
+import { RenameDialog } from './RenameDialog';
 import { ShopDialog } from './ShopDialog';
 import { ShowcaseOptionsDialog } from './ShowcaseOptionsDialog';
 
@@ -34,6 +36,8 @@ const DELETE_CONFIRM = (name: string) => `Delete "${name}"? This cannot be undon
 const REST_POSE = { x: 0, y: 0, drag: 0, held: false };
 const ZOOM_LEVELS: ZoomLevel[] = ['out', 'medium', 'in'];
 const ZOOM_LABELS: Record<ZoomLevel, string> = { out: 'See the room', medium: 'Normal view', in: 'Close up' };
+/** A new painting starts flying onto the wall while the curtain is still rising. */
+const ARRIVAL_DELAY_MS = 450;
 const DATE_FORMAT: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
 
 type Direction = 1 | -1;
@@ -48,6 +52,9 @@ interface ShowcaseScreenProps {
   onPrint(id: string): void;
   onRemake(id: string, mode: RemakeMode): void;
   onDelete(id: string): void;
+  onRename(id: string, name: string): void;
+  /** A painting just finished: the showcase opens on it and hangs it with a flourish. */
+  arrivingId?: string | null;
 }
 
 interface Gesture {
@@ -128,9 +135,16 @@ const CURTAIN_MAX_MS = 12000;
 export function ShowcaseScreen(props: ShowcaseScreenProps) {
   const { finished, wallet } = props;
   const room = roomInfo(wallet.room);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() =>
+    Math.max(
+      0,
+      finished.findIndex((p) => p.id === props.arrivingId),
+    ),
+  );
   const [zoom, setZoom] = useState<ZoomLevel>('medium');
-  const [dialog, setDialog] = useState<'shop' | 'options' | 'remake' | null>(null);
+  const [dialog, setDialog] = useState<'shop' | 'options' | 'remake' | 'rename' | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const arrivalRef = useRef(props.arrivingId ?? null);
   /** Decor key of the room last built, and decor key plus id of the painting last shown in it. */
   const [builtRoom, setBuiltRoom] = useState<string | null>(null);
   const [shownKey, setShownKey] = useState<string | null>(null);
@@ -180,6 +194,10 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
     [itemsKey],
   );
 
+  useEffect(() => {
+    if (scene && arrivalRef.current) scene.prepareArrival(arrivalRef.current);
+  }, [scene]);
+
   // Each result is tagged with the decoration it was built for, so a late or batched result can
   // never open the curtain on a room that is still being built.
   useEffect(() => {
@@ -215,6 +233,22 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
 
   // The curtain stays down until the room and the first picture are in place, so nothing pops in.
   const ready = state === 'failed' || !curtainWaiting || curtainExpired;
+
+  useEffect(() => {
+    if (!ready || !scene || !arrivalRef.current) return;
+    const timer = window.setTimeout(() => {
+      arrivalRef.current = null;
+      scene.releaseArrival();
+    }, ARRIVAL_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [ready, scene]);
+
+  const rooms = unlockedRooms(wallet);
+  const hasNewRoom = rooms.some((id) => isNewRoom(wallet, id));
+  const pickRoom = async (id: RoomId) => {
+    setPickerOpen(false);
+    if (id !== wallet.room) props.onWalletChange(await enterRoom(wallet, id));
+  };
 
   const go = (direction: Direction) => {
     const next = safeIndex + direction;
@@ -337,10 +371,55 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
   return (
     <div className={`showcase room-${wallet.room}`}>
       <header className="showcase-header">
-        <button type="button" className="button" onClick={props.onClose}>
-          Back
+        <button type="button" className="button icon-button" aria-label="Back" onClick={props.onClose}>
+          <svg viewBox="0 0 24 24" aria-hidden="true" className="zoom-icon">
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
         </button>
-        <h1>{room.title}</h1>
+        {rooms.length > 1 ? (
+          <div className="room-picker">
+            <button
+              type="button"
+              className="room-picker-button"
+              aria-haspopup="menu"
+              aria-expanded={pickerOpen}
+              onClick={() => setPickerOpen((open) => !open)}
+            >
+              <h1>{room.label}</h1>
+              {hasNewRoom && <span className="new-dot" aria-label="A new room is open" />}
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="picker-chevron">
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+            {pickerOpen && (
+              <>
+                <div className="room-menu-backdrop" onClick={() => setPickerOpen(false)} />
+                <ul className="room-menu" role="menu" aria-label="Rooms">
+                  {rooms.map((id) => {
+                    const info = roomInfo(id);
+                    return (
+                      <li key={id}>
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={id === wallet.room}
+                          className={id === wallet.room ? 'is-current' : ''}
+                          onClick={() => void pickRoom(id)}
+                        >
+                          <span className="shop-sample" style={{ background: swatch(`room.${id}`) }} />
+                          <span className="room-menu-label">{info.label}</span>
+                          {isNewRoom(wallet, id) && <span className="new-badge">New</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </div>
+        ) : (
+          <h1>{room.label}</h1>
+        )}
         <div className="showcase-tools">
           <span className="coin-chip" aria-label={`${wallet.coins} coins`}>
             <CoinIcon /> {wallet.coins}
@@ -409,12 +488,17 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
             >
               &lsaquo;
             </button>
-            <div className="placard">
+            <button
+              type="button"
+              className="placard"
+              aria-label={`Rename ${current.name}`}
+              onClick={() => setDialog('rename')}
+            >
               <strong>{current.name}</strong>
               <span>
                 {safeIndex + 1} of {finished.length}
               </span>
-            </div>
+            </button>
             <button
               type="button"
               className="button nav-arrow"
@@ -451,6 +535,16 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
       )}
       {dialog === 'options' && (
         <ShowcaseOptionsDialog wallet={wallet} onWalletChange={props.onWalletChange} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'rename' && current && (
+        <RenameDialog
+          name={current.name}
+          onSave={(name) => {
+            setDialog(null);
+            props.onRename(current.id, name);
+          }}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === 'remake' && current && (
         <RemakeDialog

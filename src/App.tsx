@@ -28,6 +28,7 @@ import {
   listProjects,
   loadProject,
   projectNameFromFile,
+  renameProject,
   replaceProject,
   type LoadedProject,
   type ProjectMeta,
@@ -104,6 +105,7 @@ export default function App() {
   const [saveProject, setSaveProject] = useState<LoadedProject | null>(null);
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [showcaseOpen, setShowcaseOpen] = useState(false);
+  const [arrivingId, setArrivingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fetchingDaily, setFetchingDaily] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState(preferences.lastBackupAt);
@@ -253,6 +255,19 @@ export default function App() {
     }
   };
 
+  const hangFinished = async (id: string) => {
+    setActiveProject(null);
+    setDraft(null);
+    await refreshProjects();
+    setArrivingId(id);
+    setShowcaseOpen(true);
+  };
+
+  const handleRename = async (id: string, name: string) => {
+    await renameProject(id, name);
+    await refreshProjects();
+  };
+
   const returnToGallery = () => {
     setActiveProject(null);
     setDraft(null);
@@ -271,7 +286,14 @@ export default function App() {
   }
 
   if (activeProject) {
-    return <PlayScreen key={activeProject.meta.id} project={activeProject} onExit={returnToGallery} />;
+    return (
+      <PlayScreen
+        key={activeProject.meta.id}
+        project={activeProject}
+        onExit={returnToGallery}
+        onHang={(id) => void hangFinished(id)}
+      />
+    );
   }
 
   if (draft && source) {
@@ -308,7 +330,12 @@ export default function App() {
           finished={(projects ?? []).filter(isFinished)}
           wallet={wallet}
           onWalletChange={setWallet}
-          onClose={() => setShowcaseOpen(false)}
+          onClose={() => {
+            setShowcaseOpen(false);
+            setArrivingId(null);
+          }}
+          onRename={(id, name) => void handleRename(id, name)}
+          arrivingId={arrivingId}
           onSaveImage={handleSaveImage}
           onPrint={handlePrint}
           onRemake={(id, mode) => {

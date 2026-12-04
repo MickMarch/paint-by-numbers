@@ -1674,8 +1674,8 @@ body,
   z-index: 3;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 6px;
+  padding: 10px;
   padding-top: max(10px, var(--screen-safe-top));
   background: rgb(255 255 255 / 0.82);
   backdrop-filter: blur(6px);
@@ -1697,7 +1697,11 @@ body,
 .showcase-tools {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+
+.showcase-tools .button.primary {
+  padding-inline: 10px;
 }
 
 .showcase-canvas {
@@ -2015,6 +2019,7 @@ body,
   display: inline-grid;
   place-items: center;
   width: 40px;
+  height: 40px;
   padding: 0;
 }
 
@@ -2093,4 +2098,119 @@ body,
 .artist-form p {
   margin: 0;
   color: var(--muted);
+}
+
+.room-picker {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.room-picker-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 0.7);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.room-picker-button h1 {
+  flex: 0 1 auto;
+  font-size: 15px;
+}
+
+.picker-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.new-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e0245e;
+}
+
+.room-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+}
+
+.room-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 5;
+  display: grid;
+  gap: 4px;
+  min-width: 200px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  transform: translateX(-50%);
+}
+
+.room-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.room-menu button.is-current {
+  background: rgb(79 70 229 / 0.1);
+  font-weight: 600;
+}
+
+.room-menu .shop-sample {
+  width: 32px;
+  height: 32px;
+}
+
+.room-menu-label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.new-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e0245e;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+button.placard {
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }

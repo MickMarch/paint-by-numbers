@@ -40,6 +40,7 @@ interface ColorBurst {
 interface PlayScreenProps {
   project: LoadedProject;
   onExit(): void;
+  onHang(id: string): void;
 }
 
 function countUnfilled(filled: Uint8Array): number {
@@ -59,7 +60,7 @@ function nextIncompleteColor(puzzle: Puzzle, filled: Uint8Array, from: number): 
   return null;
 }
 
-export function PlayScreen({ project, onExit }: PlayScreenProps) {
+export function PlayScreen({ project, onExit, onHang }: PlayScreenProps) {
   const { puzzle } = project.data;
   const isBeads = puzzle.kind === 'beads';
   const material = materialInfo(puzzle.kind === 'beads' ? puzzle.material : undefined);
@@ -274,6 +275,7 @@ export function PlayScreen({ project, onExit }: PlayScreenProps) {
             onAdmire={() => setShowFinish(false)}
             onSaveImage={() => setShowSave(true)}
             onGallery={onExit}
+            onHang={() => onHang(project.meta.id)}
           />
         )}
       </main>

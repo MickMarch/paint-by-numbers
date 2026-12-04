@@ -16,10 +16,12 @@ interface FinishOverlayProps {
   onAdmire(): void;
   onSaveImage(): void;
   onGallery(): void;
+  /** Opens My art and hangs the new painting with a flourish. */
+  onHang(): void;
 }
 
 /** Celebration shown once when the last area is painted. Confetti uses every color in the painting. */
-export function FinishOverlay({ puzzle, name, onAdmire, onSaveImage, onGallery }: FinishOverlayProps) {
+export function FinishOverlay({ puzzle, name, onAdmire, onSaveImage, onGallery, onHang }: FinishOverlayProps) {
   const colors = useMemo(
     () => Array.from({ length: puzzle.colorCount }, (_, i) => paletteHex(puzzle.palette, i)),
     [puzzle],
@@ -53,8 +55,11 @@ export function FinishOverlay({ puzzle, name, onAdmire, onSaveImage, onGallery }
           <button type="button" className="button" onClick={onSaveImage}>
             Save image
           </button>
-          <button type="button" className="button primary" onClick={onGallery}>
+          <button type="button" className="button" onClick={onGallery}>
             Back to gallery
+          </button>
+          <button type="button" className="button primary" onClick={onHang}>
+            Hang it up
           </button>
         </div>
       </div>

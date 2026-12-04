@@ -1,16 +1,13 @@
 import { useState } from 'react';
 import { IS_DEV_CHANNEL } from '../channel';
-import { ROOMS, roomInfo, shopItem, slotItems, type SlotId } from '../studio/catalog';
+import { roomInfo, shopItem, slotItems, type SlotId } from '../studio/catalog';
 import {
   buyItem,
   devResetPurchases,
-  enterRoom,
   equipItem,
-  finishedCount,
   grantCoins,
   missingUpgrade,
   ownsItem,
-  roomUnlocked,
   setDevUnlockAll,
   type Wallet,
 } from '../storage/studio';
@@ -20,9 +17,6 @@ import { Dialog } from './Dialog';
 
 /** Enough to try a good part of the shop on a test phone. */
 const TEST_COINS = 500;
-const ROOMS_TAB = 'rooms';
-
-type Tab = SlotId | typeof ROOMS_TAB;
 
 interface ShopDialogProps {
   wallet: Wallet;
@@ -57,43 +51,13 @@ function PriceButton({
 /** The current room's shop, plus a tab for opening and visiting other rooms. */
 export function ShopDialog({ wallet, onWalletChange, onClose }: ShopDialogProps) {
   const room = roomInfo(wallet.room);
-  const [tab, setTab] = useState<Tab>(room.slots[0].id);
-  const activeTab: Tab = tab === ROOMS_TAB || room.slots.some((slot) => slot.id === tab) ? tab : room.slots[0].id;
+  const [tab, setTab] = useState<SlotId>(room.slots[0].id);
+  const activeTab = room.slots.some((slot) => slot.id === tab) ? tab : room.slots[0].id;
 
   const apply = async (next: Promise<Wallet | null>) => {
     const result = await next;
     if (result) onWalletChange(result);
   };
-
-  const renderRooms = () =>
-    ROOMS.map((option) => {
-      const unlocked = roomUnlocked(wallet, option.id);
-      const here = option.id === wallet.room;
-      return (
-        <li key={option.id} className="shop-item">
-          <span className="shop-sample" style={{ background: swatch(`room.${option.id}`) }} />
-          <span className="shop-text">
-            <strong>{option.label}</strong>
-            <span>
-              {unlocked
-                ? option.description
-                : `Opens at ${option.unlockAt} finished paintings (${finishedCount(wallet)} so far).`}
-            </span>
-          </span>
-          {here ? (
-            <span className="shop-state">You are here</span>
-          ) : unlocked ? (
-            <button type="button" className="button" onClick={() => void apply(enterRoom(wallet, option.id))}>
-              Go
-            </button>
-          ) : (
-            <span className="shop-state" aria-label="Locked">
-              {finishedCount(wallet)}/{option.unlockAt}
-            </span>
-          )}
-        </li>
-      );
-    });
 
   const renderSlot = (slotId: SlotId) => {
     return slotItems(room.id, slotId).map((item) => {
@@ -163,17 +127,8 @@ export function ShopDialog({ wallet, onWalletChange, onClose }: ShopDialogProps)
             {slot.label}
           </button>
         ))}
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === ROOMS_TAB}
-          className={activeTab === ROOMS_TAB ? 'is-active' : ''}
-          onClick={() => setTab(ROOMS_TAB)}
-        >
-          Rooms
-        </button>
       </div>
-      <ul className="shop-items">{activeTab === ROOMS_TAB ? renderRooms() : renderSlot(activeTab)}</ul>
+      <ul className="shop-items">{renderSlot(activeTab)}</ul>
     </Dialog>
   );
 }

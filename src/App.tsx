@@ -32,7 +32,8 @@ import {
   type LoadedProject,
   type ProjectMeta,
 } from './storage/projects';
-import { isFinished, loadWallet, rewardFinished, type Wallet } from './storage/studio';
+import { isFinished, loadWallet, rewardFinished, updateOptions, type Wallet } from './storage/studio';
+import { ArtistNameDialog } from './components/ArtistNameDialog';
 import { forgetArt } from './studio/artImage';
 import { preloadShowcase } from './studio/preload';
 
@@ -131,11 +132,16 @@ export default function App() {
   }, []);
 
   const firstFinishedId = projects?.find(isFinished)?.id;
-  const equipped = wallet?.equipped;
+  const walletLoaded = wallet !== null;
   useEffect(() => {
-    if (!equipped || showcaseOpen) return;
-    return preloadShowcase(firstFinishedId, equipped);
-  }, [firstFinishedId, equipped, showcaseOpen]);
+    if (!walletLoaded || showcaseOpen) return;
+    return preloadShowcase(firstFinishedId);
+  }, [firstFinishedId, walletLoaded, showcaseOpen]);
+  const [nameAsked, setNameAsked] = useState(false);
+  const saveArtistName = async (name: string) => {
+    if (wallet) setWallet(await updateOptions(wallet, { artistName: name }));
+    setNameAsked(true);
+  };
 
   const startDraft = (nextDraft: Draft, draftSettings: TuningSettings, draftResolution: number) => {
     setError(null);
@@ -337,6 +343,9 @@ export default function App() {
         coins={wallet?.coins ?? 0}
         onOpenShowcase={() => setShowcaseOpen(true)}
       />
+      {wallet && !wallet.artistName && !nameAsked && (
+        <ArtistNameDialog onSave={(name) => void saveArtistName(name)} onSkip={() => setNameAsked(true)} />
+      )}
       {saveDialog}
     </>
   );

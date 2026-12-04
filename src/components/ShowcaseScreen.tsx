@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { roomInfo, roomLook } from '../studio/catalog';
 import { finishedArtUrl } from '../studio/artImage';
-import type { ShowcaseScene } from '../studio/scene3d';
+import type { ArtInfo, Decor, ShowcaseScene, ZoomLevel } from '../studio/scene3d';
 import type { ProjectMeta } from '../storage/projects';
 import type { Wallet } from '../storage/studio';
 import { CoinIcon } from './CoinIcon';
 import { RemakeDialog, type RemakeMode } from './RemakeDialog';
 import { ShopDialog } from './ShopDialog';
+import { ShowcaseOptionsDialog } from './ShowcaseOptionsDialog';
 
 /** A slow drag farther than this share of the stage width still swipes to the next picture. */
 const SWIPE_SHARE = 0.5;
@@ -19,15 +21,20 @@ const VELOCITY_SMOOTHING = 0.5;
 const TILT_REACH_SHARE = 0.25;
 /** How much of a drag the picture follows sideways. */
 const DRAG_FOLLOW = 0.35;
+/** A pinch that grows or shrinks past these ratios steps the zoom level. */
+const PINCH_STEP = { in: 1.25, out: 0.8 };
+/** Close-up zoom beyond this pans with one finger instead of swiping. */
+const PANNING_SCALE = 1.01;
 /** Each picture hangs a little crooked, the same way every time. */
 const MAX_HANG_RADIANS = 0.04;
 const HANG_HASH = 2654435761;
 const UINT32_RANGE = 2 ** 32;
 const HALF = 0.5;
 const DELETE_CONFIRM = (name: string) => `Delete "${name}"? This cannot be undone.`;
-const ROOM_TITLES: Record<string, string> = { fridge: 'On the fridge', gallery: 'My gallery', museum: 'My museum' };
-const DEFAULT_ROOM_TITLE = 'My art';
 const REST_POSE = { x: 0, y: 0, drag: 0, held: false };
+const ZOOM_LEVELS: ZoomLevel[] = ['out', 'medium', 'in'];
+const ZOOM_LABELS: Record<ZoomLevel, string> = { out: 'See the room', medium: 'Normal view', in: 'Close up' };
+const DATE_FORMAT: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
 
 type Direction = 1 | -1;
 type SceneState = 'loading' | 'ready' | 'failed';
@@ -43,24 +50,44 @@ interface ShowcaseScreenProps {
   onDelete(id: string): void;
 }
 
+interface Gesture {
+  startX: number;
+  startY: number;
+  lastX: number;
+  lastY: number;
+  lastTime: number;
+  velocity: number;
+  width: number;
+  panning: boolean;
+}
+
+interface Pinch {
+  distance: number;
+  midX: number;
+  midY: number;
+  total: number;
+}
+
 function hangAngle(id: string): number {
   let hash = 0;
   for (let i = 0; i < id.length; i++) hash = Math.imul(hash ^ id.charCodeAt(i), HANG_HASH) >>> 0;
   return (hash / UINT32_RANGE - HALF) * 2 * MAX_HANG_RADIANS;
 }
 
-function useArtUrl(id: string | undefined): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    setUrl(null);
-    if (!id) return;
-    let cancelled = false;
-    void finishedArtUrl(id).then((value) => !cancelled && setUrl(value));
-    return () => {
-      cancelled = true;
-    };
-  }, [id]);
-  return url;
+function ZoomIcon({ level }: { level: ZoomLevel }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" className="zoom-icon">
+      {level === 'medium' ? (
+        <rect x="5" y="6" width="14" height="12" rx="1.5" />
+      ) : (
+        <>
+          <circle cx="10.5" cy="10.5" r="6" />
+          <path d="M15 15l5 5M7.5 10.5h6" />
+          {level === 'in' && <path d="M10.5 7.5v6" />}
+        </>
+      )}
+    </svg>
+  );
 }
 
 /** Creates the 3D room on the canvas, loading three.js only when the showcase opens. */
@@ -74,7 +101,7 @@ function useShowcaseScene(canvasRef: RefObject<HTMLCanvasElement | null>) {
     let cancelled = false;
     let observer: ResizeObserver | null = null;
     import('../studio/scene3d')
-      .then(({ createShowcaseScene }) => createShowcaseScene(canvas))
+      .then(({ createShowcaseScene }) => createShowcaseScene(canvas, finishedArtUrl))
       .then((value) => {
         if (cancelled) return value.dispose();
         created = value;
@@ -95,55 +122,80 @@ function useShowcaseScene(canvasRef: RefObject<HTMLCanvasElement | null>) {
   return { scene, state, setState };
 }
 
-/** Finished paintings hung one at a time in a room the player decorates with coins. */
+/** Finished paintings in a row along a room the player decorates with coins. */
 export function ShowcaseScreen(props: ShowcaseScreenProps) {
   const { finished, wallet } = props;
-  const { equipped } = wallet;
+  const room = roomInfo(wallet.room);
   const [index, setIndex] = useState(0);
-  const [shopOpen, setShopOpen] = useState(false);
-  const [remakeOpen, setRemakeOpen] = useState(false);
+  const [zoom, setZoom] = useState<ZoomLevel>('medium');
+  const [dialog, setDialog] = useState<'shop' | 'options' | 'remake' | null>(null);
   const [decorReady, setDecorReady] = useState(false);
   const [shownId, setShownId] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const enterFromRef = useRef<Direction | null>(null);
-  const gestureRef = useRef<{
-    startX: number;
-    startY: number;
-    lastX: number;
-    lastTime: number;
-    velocity: number;
-    width: number;
-  } | null>(null);
+  const gestureRef = useRef<Gesture | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<Pinch | null>(null);
+  const closeScaleRef = useRef(1);
   const { scene, state, setState } = useShowcaseScene(canvasRef);
 
   const safeIndex = Math.min(index, Math.max(0, finished.length - 1));
   const current = finished[safeIndex];
-  const url = useArtUrl(current?.id);
-  // Neighbors render ahead of time so a swipe shows them at once.
-  useArtUrl(finished[safeIndex + 1]?.id);
-  useArtUrl(finished[safeIndex - 1]?.id);
+
+  const decorKey = JSON.stringify([wallet.room, wallet.equipped[wallet.room], wallet.crooked[wallet.room]]);
+  const decor = useMemo<Decor>(
+    () => ({
+      room: wallet.room,
+      look: roomLook(wallet.room, wallet.equipped[wallet.room]),
+      crooked: room.canHangCrooked && Boolean(wallet.crooked[wallet.room]),
+    }),
+    // The key captures everything the decoration depends on, so coin changes do not rebuild the room.
+    [decorKey],
+  );
+
+  const artist = wallet.showSignature ? wallet.artistName || null : null;
+  const itemsKey = JSON.stringify([
+    finished.map((p) => [p.id, p.name, p.updatedAt]),
+    artist,
+    wallet.showDate,
+    wallet.finishedAt,
+  ]);
+  const items = useMemo<ArtInfo[]>(
+    () =>
+      finished.map((project) => ({
+        id: project.id,
+        hang: hangAngle(project.id),
+        lines: {
+          title: project.name,
+          artist,
+          date: wallet.showDate
+            ? new Date(wallet.finishedAt[project.id] ?? project.updatedAt).toLocaleDateString(undefined, DATE_FORMAT)
+            : null,
+        },
+      })),
+    [itemsKey],
+  );
 
   useEffect(() => {
     if (!scene) return;
-    scene.setDecor(equipped).then(
+    setDecorReady(false);
+    setShownId(null);
+    scene.setDecor(decor).then(
       () => setDecorReady(true),
       () => setState('failed'),
     );
-  }, [scene, equipped, setState]);
+  }, [scene, decor, setState]);
 
   useEffect(() => {
-    if (!scene || !current || !url) return;
-    const enterFrom = enterFromRef.current;
-    enterFromRef.current = null;
-    void scene
-      .setArt({ id: current.id, url, hang: hangAngle(current.id), enterFrom })
-      .then(() => setShownId(current.id));
-  }, [scene, current, url]);
+    if (!scene || !decorReady) return;
+    const id = items[safeIndex]?.id ?? null;
+    void scene.setGallery(items, safeIndex).then(() => setShownId(id));
+  }, [scene, decorReady, items, safeIndex]);
 
   useEffect(() => {
-    if (scene && !current) void scene.setArt(null);
-  }, [scene, current]);
+    scene?.setZoom(zoom);
+    closeScaleRef.current = 1;
+  }, [scene, zoom]);
 
   // The curtain stays down until the room and the first picture are in place, so nothing pops in.
   const ready = state === 'failed' || (decorReady && (!current || shownId !== null));
@@ -151,14 +203,18 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
   const go = (direction: Direction) => {
     const next = safeIndex + direction;
     if (next < 0 || next >= finished.length) return;
-    enterFromRef.current = direction;
+    closeScaleRef.current = 1;
     setIndex(next);
   };
 
-  const poseFrom = (event: PointerEvent) => {
+  const stepZoom = (direction: Direction) => {
+    const next = ZOOM_LEVELS[ZOOM_LEVELS.indexOf(zoom) + direction];
+    if (next) setZoom(next);
+  };
+
+  const tiltPose = (event: PointerEvent, gesture: Gesture) => {
     const rect = stageRef.current?.getBoundingClientRect();
-    const gesture = gestureRef.current;
-    if (!rect || !gesture) return REST_POSE;
+    if (!rect) return REST_POSE;
     const dx = event.clientX - gesture.startX;
     const dy = event.clientY - gesture.startY;
     const clamp = (value: number) => Math.max(-1, Math.min(1, value));
@@ -171,6 +227,11 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
     };
   };
 
+  const pinchMetrics = () => {
+    const [a, b] = [...pointersRef.current.values()];
+    return { distance: Math.hypot(a.x - b.x, a.y - b.y), midX: (a.x + b.x) / 2, midY: (a.y + b.y) / 2 };
+  };
+
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (!current) return;
     try {
@@ -178,33 +239,75 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
     } catch {
       // Synthetic or already-released pointers cannot be captured; the gesture still works.
     }
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointersRef.current.size === 2) {
+      gestureRef.current = null;
+      scene?.setPose(REST_POSE);
+      pinchRef.current = { ...pinchMetrics(), total: 1 };
+      return;
+    }
+    if (pointersRef.current.size > 2 || pinchRef.current) return;
     gestureRef.current = {
       startX: event.clientX,
       startY: event.clientY,
       lastX: event.clientX,
+      lastY: event.clientY,
       lastTime: event.timeStamp,
       velocity: 0,
       width: stageRef.current?.clientWidth ?? 1,
+      panning: zoom === 'in' && closeScaleRef.current > PANNING_SCALE,
     };
-    scene?.setPose(poseFrom(event));
+    if (!gestureRef.current.panning) scene?.setPose(tiltPose(event, gestureRef.current));
   };
+
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!pointersRef.current.has(event.pointerId)) return;
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const pinch = pinchRef.current;
+    if (pinch && pointersRef.current.size === 2) {
+      const next = pinchMetrics();
+      const ratio = next.distance / Math.max(1, pinch.distance);
+      pinch.total *= ratio;
+      if (zoom === 'in' && scene) {
+        closeScaleRef.current = scene.closeUp(ratio, next.midX - pinch.midX, next.midY - pinch.midY);
+      }
+      Object.assign(pinch, next);
+      return;
+    }
     const gesture = gestureRef.current;
     if (!gesture) return;
-    const elapsed = event.timeStamp - gesture.lastTime;
-    if (elapsed > 0) {
-      const instant = (event.clientX - gesture.lastX) / elapsed;
-      gesture.velocity += (instant - gesture.velocity) * VELOCITY_SMOOTHING;
+    if (gesture.panning) {
+      closeScaleRef.current = scene?.closeUp(1, event.clientX - gesture.lastX, event.clientY - gesture.lastY) ?? 1;
+    } else {
+      const elapsed = event.timeStamp - gesture.lastTime;
+      if (elapsed > 0) {
+        const instant = (event.clientX - gesture.lastX) / elapsed;
+        gesture.velocity += (instant - gesture.velocity) * VELOCITY_SMOOTHING;
+      }
+      scene?.setPose(tiltPose(event, gesture));
     }
     gesture.lastX = event.clientX;
+    gesture.lastY = event.clientY;
     gesture.lastTime = event.timeStamp;
-    scene?.setPose(poseFrom(event));
   };
+
   const handlePointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    if (!pointersRef.current.delete(event.pointerId)) return;
+    const pinch = pinchRef.current;
+    if (pinch) {
+      // Wait for every finger to lift, so the last one does not swipe.
+      if (pointersRef.current.size > 0) return;
+      pinchRef.current = null;
+      if (zoom !== 'in' || closeScaleRef.current <= PANNING_SCALE) {
+        if (pinch.total > PINCH_STEP.in) stepZoom(1);
+        else if (pinch.total < PINCH_STEP.out) stepZoom(-1);
+      }
+      return;
+    }
     const gesture = gestureRef.current;
     gestureRef.current = null;
     scene?.setPose(REST_POSE);
-    if (!gesture) return;
+    if (!gesture || gesture.panning) return;
     const share = (event.clientX - gesture.startX) / gesture.width;
     const stale = event.timeStamp - gesture.lastTime > FLICK_STALE_MS;
     const flicked = !stale && Math.abs(gesture.velocity) > FLICK_SPEED && Math.abs(share) > FLICK_MIN_SHARE;
@@ -216,17 +319,29 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
   };
 
   return (
-    <div className={`showcase room-${equipped.room} light-${equipped.light}`}>
+    <div className={`showcase room-${wallet.room}`}>
       <header className="showcase-header">
         <button type="button" className="button" onClick={props.onClose}>
           Back
         </button>
-        <h1>{ROOM_TITLES[equipped.room] ?? DEFAULT_ROOM_TITLE}</h1>
+        <h1>{room.title}</h1>
         <div className="showcase-tools">
           <span className="coin-chip" aria-label={`${wallet.coins} coins`}>
             <CoinIcon /> {wallet.coins}
           </span>
-          <button type="button" className="button primary" onClick={() => setShopOpen(true)}>
+          <button
+            type="button"
+            className="button icon-button"
+            aria-label="Display options"
+            onClick={() => setDialog('options')}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="zoom-icon">
+              <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+              <circle cx="16" cy="7" r="2" />
+              <circle cx="10" cy="17" r="2" />
+            </svg>
+          </button>
+          <button type="button" className="button primary" onClick={() => setDialog('shop')}>
             Shop
           </button>
         </div>
@@ -246,10 +361,25 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
         {!current && (
           <p className="showcase-empty">Finish a painting to hang it here. Every finished painting also earns coins.</p>
         )}
-        {state === 'failed' && current && url && (
-          <img className="showcase-fallback" src={url} alt={current.name} draggable={false} />
-        )}
+        {state === 'failed' && current && <p className="showcase-empty">3D view is not available on this device.</p>}
       </div>
+
+      {current && (
+        <div className="zoom-controls" role="group" aria-label="Zoom">
+          {[...ZOOM_LEVELS].reverse().map((level) => (
+            <button
+              key={level}
+              type="button"
+              className={`button icon-button${zoom === level ? ' is-active' : ''}`}
+              aria-label={ZOOM_LABELS[level]}
+              aria-pressed={zoom === level}
+              onClick={() => setZoom(level)}
+            >
+              <ZoomIcon level={level} />
+            </button>
+          ))}
+        </div>
+      )}
 
       {current && (
         <footer className="showcase-footer">
@@ -286,7 +416,7 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
             <button type="button" className="link-button" onClick={() => props.onPrint(current.id)}>
               Print
             </button>
-            <button type="button" className="link-button" onClick={() => setRemakeOpen(true)}>
+            <button type="button" className="link-button" onClick={() => setDialog('remake')}>
               Remake
             </button>
             <button type="button" className="link-button danger" onClick={handleDelete}>
@@ -300,17 +430,20 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
         <span className="curtain-brush" />
         <p>Hanging your art...</p>
       </div>
-      {shopOpen && (
-        <ShopDialog wallet={wallet} onWalletChange={props.onWalletChange} onClose={() => setShopOpen(false)} />
+      {dialog === 'shop' && (
+        <ShopDialog wallet={wallet} onWalletChange={props.onWalletChange} onClose={() => setDialog(null)} />
       )}
-      {remakeOpen && current && (
+      {dialog === 'options' && (
+        <ShowcaseOptionsDialog wallet={wallet} onWalletChange={props.onWalletChange} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'remake' && current && (
         <RemakeDialog
           project={current}
           onChoose={(mode) => {
-            setRemakeOpen(false);
+            setDialog(null);
             props.onRemake(current.id, mode);
           }}
-          onClose={() => setRemakeOpen(false)}
+          onClose={() => setDialog(null)}
         />
       )}
     </div>

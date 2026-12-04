@@ -1,90 +1,186 @@
-import { COINS_PER_FINISHED_PAINTING, DEFAULT_EQUIPPED, shopItem, type Equipped } from '../studio/catalog';
+import {
+  STARTING_ROOM,
+  coinsForColors,
+  defaultEquipped,
+  roomInfo,
+  shopItem,
+  slotItems,
+  type Equipped,
+  type RoomId,
+} from '../studio/catalog';
 import { STORES, dbGet, dbPut } from './db';
-import type { ProjectMeta } from './projects';
+import { loadProject, type ProjectMeta } from './projects';
 
 const WALLET_ID = 'wallet';
+/** Version 2 gave each room its own shop. Older wallets are started over. */
+const WALLET_VERSION = 2;
 const COMPLETE_PERCENT = 100;
+const ROOM_ITEM_PREFIX = 'room.';
 
-/** Coins, bought decorations and what the showcase uses. One record per device. */
+/** Coins, bought decorations and showcase options. One record per device. */
 export interface Wallet {
   id: typeof WALLET_ID;
+  version: typeof WALLET_VERSION;
   coins: number;
-  /** Paintings that already paid out, so each pays once even if remade or restored. */
+  /** Paintings that already paid out (or were finished before coins), so each pays at most once. */
   rewarded: string[];
+  /** When each painting was finished, for the signature. */
+  finishedAt: Record<string, number>;
+  /** Paintings finished before coins existed are recorded once, without paying. */
+  baselineDone: boolean;
   owned: string[];
+  room: RoomId;
   equipped: Equipped;
+  crooked: Partial<Record<RoomId, boolean>>;
+  artistName: string;
+  showSignature: boolean;
+  showDate: boolean;
 }
 
 function emptyWallet(): Wallet {
-  return { id: WALLET_ID, coins: 0, rewarded: [], owned: [], equipped: { ...DEFAULT_EQUIPPED } };
+  return {
+    id: WALLET_ID,
+    version: WALLET_VERSION,
+    coins: 0,
+    rewarded: [],
+    finishedAt: {},
+    baselineDone: false,
+    owned: [],
+    room: STARTING_ROOM,
+    equipped: defaultEquipped(),
+    crooked: { kitchen: true, corkboard: true },
+    artistName: '',
+    showSignature: true,
+    showDate: true,
+  };
 }
 
 export function isFinished(project: ProjectMeta): boolean {
   return project.percent >= COMPLETE_PERCENT;
 }
 
-export async function loadWallet(): Promise<Wallet> {
-  const stored = await dbGet<Wallet>(STORES.studio, WALLET_ID);
-  return stored
-    ? { ...emptyWallet(), ...stored, equipped: { ...DEFAULT_EQUIPPED, ...stored.equipped } }
-    : emptyWallet();
+async function saveWallet(wallet: Wallet): Promise<Wallet> {
+  await dbPut(STORES.studio, wallet);
+  return wallet;
 }
 
-/** Pays for every finished painting not yet paid for. Returns the wallet and the coins just earned. */
+export async function loadWallet(): Promise<Wallet> {
+  const stored = await dbGet<Partial<Wallet>>(STORES.studio, WALLET_ID);
+  if (!stored || stored.version !== WALLET_VERSION) return emptyWallet();
+  const base = emptyWallet();
+  const equipped = { ...base.equipped };
+  for (const room of Object.keys(equipped) as RoomId[]) {
+    equipped[room] = { ...equipped[room], ...stored.equipped?.[room] };
+  }
+  return { ...base, ...stored, equipped } as Wallet;
+}
+
+async function paintingCoins(id: string): Promise<number> {
+  const project = await loadProject(id).catch(() => null);
+  return project ? coinsForColors(project.data.puzzle.colorCount) : 0;
+}
+
+/**
+ * Pays for every newly finished painting. The first run only records paintings that were already
+ * finished, so coins start counting from this version on. Returns the wallet and the coins earned.
+ */
 export async function rewardFinished(projects: ProjectMeta[]): Promise<{ wallet: Wallet; earned: number }> {
   const wallet = await loadWallet();
   const rewarded = new Set(wallet.rewarded);
   const fresh = projects.filter((project) => isFinished(project) && !rewarded.has(project.id));
-  if (fresh.length === 0) return { wallet, earned: 0 };
-  const earned = fresh.length * COINS_PER_FINISHED_PAINTING;
+  if (fresh.length === 0 && wallet.baselineDone) return { wallet, earned: 0 };
+  let earned = 0;
+  if (wallet.baselineDone) {
+    for (const project of fresh) earned += await paintingCoins(project.id);
+  }
+  const finishedAt = { ...wallet.finishedAt };
+  for (const project of fresh) finishedAt[project.id] ??= project.updatedAt;
   const next: Wallet = {
     ...wallet,
     coins: wallet.coins + earned,
     rewarded: [...wallet.rewarded, ...fresh.map((project) => project.id)],
+    finishedAt,
+    baselineDone: true,
   };
-  await dbPut(STORES.studio, next);
-  return { wallet: next, earned };
+  return { wallet: await saveWallet(next), earned };
+}
+
+export function ownsRoom(wallet: Wallet, room: RoomId): boolean {
+  return roomInfo(room).price === 0 || wallet.owned.includes(ROOM_ITEM_PREFIX + room);
 }
 
 export function ownsItem(wallet: Wallet, id: string): boolean {
   return shopItem(id)?.price === 0 || wallet.owned.includes(id);
 }
 
-/** Buys and equips an item. Returns null when it cannot be afforded. */
+/** Upgrades must be bought in order; returns the item that has to come first, if any. */
+export function missingUpgrade(wallet: Wallet, id: string): string | null {
+  const item = shopItem(id);
+  if (!item) return null;
+  const slot = roomInfo(item.room).slots.find((candidate) => candidate.id === item.slot);
+  if (!slot?.upgrades) return null;
+  const ladder = slotItems(item.room, item.slot);
+  const previous = ladder[ladder.indexOf(item) - 1];
+  return previous && !ownsItem(wallet, previous.id) ? previous.id : null;
+}
+
+/** Buys and equips an item. Returns null when it cannot be bought. */
 export async function buyItem(wallet: Wallet, id: string): Promise<Wallet | null> {
   const item = shopItem(id);
-  if (!item || ownsItem(wallet, id) || wallet.coins < item.price) return null;
-  const next: Wallet = {
+  if (!item || ownsItem(wallet, id) || wallet.coins < item.price || missingUpgrade(wallet, id)) return null;
+  return saveWallet({
     ...wallet,
     coins: wallet.coins - item.price,
     owned: [...wallet.owned, id],
-    equipped: { ...wallet.equipped, [item.category]: id },
-  };
-  await dbPut(STORES.studio, next);
-  return next;
+    equipped: { ...wallet.equipped, [item.room]: { ...wallet.equipped[item.room], [item.slot]: id } },
+  });
 }
 
 export async function equipItem(wallet: Wallet, id: string): Promise<Wallet> {
   const item = shopItem(id);
   if (!item || !ownsItem(wallet, id)) return wallet;
-  const next: Wallet = { ...wallet, equipped: { ...wallet.equipped, [item.category]: id } };
-  await dbPut(STORES.studio, next);
-  return next;
+  return saveWallet({
+    ...wallet,
+    equipped: { ...wallet.equipped, [item.room]: { ...wallet.equipped[item.room], [item.slot]: id } },
+  });
+}
+
+/** Opens a room for coins and moves the showcase there. Returns null when it cannot be afforded. */
+export async function buyRoom(wallet: Wallet, room: RoomId): Promise<Wallet | null> {
+  const price = roomInfo(room).price;
+  if (ownsRoom(wallet, room) || wallet.coins < price) return null;
+  return saveWallet({
+    ...wallet,
+    coins: wallet.coins - price,
+    owned: [...wallet.owned, ROOM_ITEM_PREFIX + room],
+    room,
+  });
+}
+
+export async function enterRoom(wallet: Wallet, room: RoomId): Promise<Wallet> {
+  return ownsRoom(wallet, room) ? saveWallet({ ...wallet, room }) : wallet;
+}
+
+export type WalletOptions = Pick<Wallet, 'artistName' | 'showSignature' | 'showDate' | 'crooked'>;
+
+export async function updateOptions(wallet: Wallet, options: Partial<WalletOptions>): Promise<Wallet> {
+  return saveWallet({ ...wallet, ...options });
 }
 
 /** Adds coins without a painting; only offered on the dev channel for testing the shop. */
 export async function grantCoins(wallet: Wallet, amount: number): Promise<Wallet> {
-  const next: Wallet = { ...wallet, coins: wallet.coins + amount };
-  await dbPut(STORES.studio, next);
-  return next;
+  return saveWallet({ ...wallet, coins: wallet.coins + amount });
 }
 
 /** Combines a wallet from a backup with this device's, never losing coins or purchases. */
 export function mergeWallets(local: Wallet, incoming: Partial<Wallet>): Wallet {
+  if (incoming.version !== WALLET_VERSION) return local;
   return {
     ...local,
     coins: Math.max(local.coins, incoming.coins ?? 0),
     rewarded: [...new Set([...local.rewarded, ...(incoming.rewarded ?? [])])],
+    finishedAt: { ...incoming.finishedAt, ...local.finishedAt },
     owned: [...new Set([...local.owned, ...(incoming.owned ?? [])])],
+    artistName: local.artistName || incoming.artistName || '',
   };
 }

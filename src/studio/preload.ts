@@ -1,4 +1,3 @@
-import type { Equipped } from './catalog';
 import { finishedArtUrl } from './artImage';
 
 /** Gives the gallery time to settle before warming up the showcase. */
@@ -18,9 +17,10 @@ function whenIdle(task: () => void): () => void {
  * While the gallery is idle, loads the 3D showcase code, its textures and the first finished
  * picture, so My art opens without a wait. Returns a cancel function.
  */
-export function preloadShowcase(firstFinishedId: string | undefined, equipped: Equipped): () => void {
+export function preloadShowcase(firstFinishedId: string | undefined): () => void {
   return whenIdle(() => {
-    void import('./scene3d').then(({ preloadDecor }) => preloadDecor(equipped)).catch(() => undefined);
+    void import('./scene3d').then(({ preloadDecor }) => preloadDecor()).catch(() => undefined);
+    void import('./signature').then(({ loadCrayonFont }) => loadCrayonFont()).catch(() => undefined);
     if (firstFinishedId) void finishedArtUrl(firstFinishedId);
   });
 }

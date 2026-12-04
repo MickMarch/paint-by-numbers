@@ -3,7 +3,7 @@ import type { Puzzle } from '../engine/pipeline';
 import { materialInfo } from '../engine/materials';
 import { surpriseTheme } from '../engine/surprise';
 import { paletteHex } from '../render/colorUtils';
-import { COINS_PER_FINISHED_PAINTING } from '../studio/catalog';
+import { coinsForColors } from '../studio/catalog';
 import { CoinIcon } from './CoinIcon';
 import { Confetti } from './Confetti';
 
@@ -44,7 +44,7 @@ export function FinishOverlay({ puzzle, name, onAdmire, onSaveImage, onGallery }
           </p>
         )}
         <p className="finish-coins">
-          <CoinIcon /> +{COINS_PER_FINISHED_PAINTING} coins, and it now hangs in My art.
+          <CoinIcon /> +{coinsForColors(puzzle.colorCount)} coins, and it now hangs in My art.
         </p>
         <div className="finish-actions">
           <button type="button" className="button" onClick={onAdmire}>

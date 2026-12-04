@@ -14,6 +14,7 @@ import {
   DEFAULT_PUZZLE_KIND,
   DEFAULT_LOOK_PRESET,
   DEFAULT_WORKING_RESOLUTION,
+  sameSettings,
   type TuningSettings,
 } from './engine/config';
 import { downloadDailyPhoto, type DailyPreview, type PhotoCredit } from './engine/dailyPhoto';
@@ -212,10 +213,14 @@ export default function App() {
       const finalPuzzle = withSurpriseColors(puzzle, settings);
       const { name, photo, credit, replaceId } = draft;
       if (replaceId) forgetArt(replaceId);
+      const previous = replaceId ? await loadProject(replaceId) : null;
       const project = replaceId
         ? await replaceProject(replaceId, name, photo, finalPuzzle, settings, resolution, credit)
         : await createProject(name, photo, finalPuzzle, settings, resolution, credit);
-      if (replaceId) setWallet(await markRepainting(replaceId));
+      if (replaceId && previous) {
+        const changed = previous.data.resolution !== resolution || !sameSettings(previous.data.settings, settings);
+        setWallet(await markRepainting(replaceId, changed));
+      }
       setDraft(null);
       setActiveProject(project);
     } catch (err) {

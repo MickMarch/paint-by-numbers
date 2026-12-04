@@ -17,6 +17,8 @@ const WALLET_ID = 'wallet';
 /** Version 2 gave each room its own shop. Older wallets are started over. */
 const WALLET_VERSION = 2;
 const COMPLETE_PERCENT = 100;
+/** Share of a painting's coins paid for repainting it: full with new settings, half for the same ones. */
+const REPAINT_SHARE = { changed: 1, same: 0.5 };
 
 /** Coins, bought decorations and showcase options. One record per device. */
 export interface Wallet {
@@ -29,8 +31,8 @@ export interface Wallet {
   finishedAt: Record<string, number>;
   /** Every completion ever, counting repaints and deleted paintings; unlocks rooms. */
   completedTotal: number;
-  /** Paintings remade in place: finishing one again counts, but pays no second time. */
-  repainting: string[];
+  /** Paintings remade in place, with the share of coins finishing one again pays. */
+  repainting: Record<string, number>;
   /** Paintings finished before coins existed are recorded once, without paying. */
   baselineDone: boolean;
   owned: string[];
@@ -54,7 +56,7 @@ function emptyWallet(): Wallet {
     rewarded: [],
     finishedAt: {},
     completedTotal: 0,
-    repainting: [],
+    repainting: {},
     baselineDone: false,
     owned: [],
     room: STARTING_ROOM,
@@ -87,7 +89,11 @@ export async function loadWallet(): Promise<Wallet> {
   }
   // Wallets from before the all-time counter start from the paintings they remember.
   const completedTotal = stored.completedTotal ?? Object.keys(stored.finishedAt ?? {}).length;
-  const wallet = { ...base, ...stored, equipped, completedTotal } as Wallet;
+  // The first version listed repaints without a share.
+  const repainting: Record<string, number> = Array.isArray(stored.repainting)
+    ? Object.fromEntries((stored.repainting as string[]).map((id) => [id, REPAINT_SHARE.changed]))
+    : { ...stored.repainting };
+  const wallet = { ...base, ...stored, equipped, completedTotal, repainting } as Wallet;
   return roomUnlocked(wallet, wallet.room) ? wallet : { ...wallet, room: STARTING_ROOM };
 }
 
@@ -103,14 +109,16 @@ async function paintingCoins(id: string): Promise<number> {
 export async function rewardFinished(projects: ProjectMeta[]): Promise<{ wallet: Wallet; earned: number }> {
   const wallet = await loadWallet();
   const rewarded = new Set(wallet.rewarded);
-  const repainting = new Set(wallet.repainting);
   const finishedNow = projects.filter(isFinished);
   const fresh = finishedNow.filter((project) => !rewarded.has(project.id));
-  const repainted = finishedNow.filter((project) => repainting.has(project.id));
+  const repainted = finishedNow.filter((project) => project.id in wallet.repainting);
   if (fresh.length === 0 && repainted.length === 0 && wallet.baselineDone) return { wallet, earned: 0 };
   let earned = 0;
   if (wallet.baselineDone) {
     for (const project of fresh) earned += await paintingCoins(project.id);
+    for (const project of repainted) {
+      earned += Math.floor((await paintingCoins(project.id)) * wallet.repainting[project.id]);
+    }
   }
   const finishedAt = { ...wallet.finishedAt };
   for (const project of fresh) finishedAt[project.id] ??= project.updatedAt;
@@ -121,7 +129,9 @@ export async function rewardFinished(projects: ProjectMeta[]): Promise<{ wallet:
     rewarded: [...wallet.rewarded, ...fresh.map((project) => project.id)],
     finishedAt,
     completedTotal: wallet.completedTotal + fresh.length + repainted.length,
-    repainting: wallet.repainting.filter((id) => !repainted.some((project) => project.id === id)),
+    repainting: Object.fromEntries(
+      Object.entries(wallet.repainting).filter(([id]) => !repainted.some((project) => project.id === id)),
+    ),
     baselineDone: true,
   };
   return { wallet: await saveWallet(next), earned };
@@ -132,11 +142,12 @@ export function finishedCount(wallet: Wallet): number {
   return Math.max(wallet.completedTotal, Object.keys(wallet.finishedAt).length);
 }
 
-/** A finished painting is being remade in place, so finishing it again counts as a new completion. */
-export async function markRepainting(id: string): Promise<Wallet> {
+/** A finished painting is being remade in place, so finishing it again counts and pays again. */
+export async function markRepainting(id: string, settingsChanged: boolean): Promise<Wallet> {
   const wallet = await loadWallet();
-  if (!wallet.rewarded.includes(id) || wallet.repainting.includes(id)) return wallet;
-  return saveWallet({ ...wallet, repainting: [...wallet.repainting, id] });
+  if (!wallet.rewarded.includes(id)) return wallet;
+  const share = settingsChanged ? REPAINT_SHARE.changed : REPAINT_SHARE.same;
+  return saveWallet({ ...wallet, repainting: { ...wallet.repainting, [id]: share } });
 }
 
 export function roomUnlocked(wallet: Wallet, room: RoomId): boolean {

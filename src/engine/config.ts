@@ -90,6 +90,12 @@ export interface TuningSettings extends LookSettings {
   blurRadius: number;
 }
 
+/** True when two paintings were made with the same choices; a missing option matches an empty one. */
+export function sameSettings(a: TuningSettings, b: TuningSettings): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof TuningSettings>;
+  return [...keys].every((key) => (a[key] ?? null) === (b[key] ?? null));
+}
+
 export const LOOK_KEYS: (keyof LookSettings)[] = [
   'autoColorStep',
   'temperatureStep',
@@ -105,13 +111,41 @@ export interface LookPreset {
 }
 
 export const LOOK_PRESETS: LookPreset[] = [
-  { id: 'natural', label: 'Natural', look: { autoColorStep: 5, temperatureStep: 0, tintStep: 0, contrastStep: 5, vibranceStep: 4 } },
-  { id: 'auto-fix', label: 'Auto fix', look: { autoColorStep: 10, temperatureStep: 0, tintStep: 0, contrastStep: 8, vibranceStep: 6 } },
-  { id: 'vivid', label: 'Vivid', look: { autoColorStep: 6, temperatureStep: 0, tintStep: 0, contrastStep: 7, vibranceStep: 10 } },
-  { id: 'soft', label: 'Soft', look: { autoColorStep: 4, temperatureStep: 0, tintStep: 0, contrastStep: 2, vibranceStep: 1 } },
-  { id: 'warm', label: 'Warm', look: { autoColorStep: 8, temperatureStep: 4, tintStep: 0, contrastStep: 5, vibranceStep: 5 } },
-  { id: 'cool', label: 'Cool', look: { autoColorStep: 8, temperatureStep: -4, tintStep: 0, contrastStep: 5, vibranceStep: 5 } },
-  { id: 'untouched', label: 'Untouched', look: { autoColorStep: 0, temperatureStep: 0, tintStep: 0, contrastStep: 0, vibranceStep: 0 } },
+  {
+    id: 'natural',
+    label: 'Natural',
+    look: { autoColorStep: 5, temperatureStep: 0, tintStep: 0, contrastStep: 5, vibranceStep: 4 },
+  },
+  {
+    id: 'auto-fix',
+    label: 'Auto fix',
+    look: { autoColorStep: 10, temperatureStep: 0, tintStep: 0, contrastStep: 8, vibranceStep: 6 },
+  },
+  {
+    id: 'vivid',
+    label: 'Vivid',
+    look: { autoColorStep: 6, temperatureStep: 0, tintStep: 0, contrastStep: 7, vibranceStep: 10 },
+  },
+  {
+    id: 'soft',
+    label: 'Soft',
+    look: { autoColorStep: 4, temperatureStep: 0, tintStep: 0, contrastStep: 2, vibranceStep: 1 },
+  },
+  {
+    id: 'warm',
+    label: 'Warm',
+    look: { autoColorStep: 8, temperatureStep: 4, tintStep: 0, contrastStep: 5, vibranceStep: 5 },
+  },
+  {
+    id: 'cool',
+    label: 'Cool',
+    look: { autoColorStep: 8, temperatureStep: -4, tintStep: 0, contrastStep: 5, vibranceStep: 5 },
+  },
+  {
+    id: 'untouched',
+    label: 'Untouched',
+    look: { autoColorStep: 0, temperatureStep: 0, tintStep: 0, contrastStep: 0, vibranceStep: 0 },
+  },
 ];
 
 export const DEFAULT_LOOK_PRESET = LOOK_PRESETS[0];

@@ -823,9 +823,18 @@ body,
 }
 
 .finish-actions {
-  display: flex;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 10px;
+}
+
+.finish-actions .button {
+  justify-content: center;
+  text-align: center;
+}
+
+.finish-actions .finish-main {
+  grid-column: 1 / -1;
 }
 
 .confetti {

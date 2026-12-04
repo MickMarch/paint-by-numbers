@@ -49,17 +49,17 @@ export function FinishOverlay({ puzzle, name, onAdmire, onSaveImage, onGallery, 
           <CoinIcon /> +{coinsForColors(puzzle.colorCount)} coins, and it now hangs in My art.
         </p>
         <div className="finish-actions">
+          <button type="button" className="button primary finish-main" onClick={onHang}>
+            Hang it up
+          </button>
           <button type="button" className="button" onClick={onAdmire}>
             Admire it
           </button>
           <button type="button" className="button" onClick={onSaveImage}>
             Save image
           </button>
-          <button type="button" className="button" onClick={onGallery}>
+          <button type="button" className="button finish-main" onClick={onGallery}>
             Back to gallery
-          </button>
-          <button type="button" className="button primary" onClick={onHang}>
-            Hang it up
           </button>
         </div>
       </div>

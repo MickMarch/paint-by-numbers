@@ -33,7 +33,7 @@ import {
   type LoadedProject,
   type ProjectMeta,
 } from './storage/projects';
-import { isFinished, loadWallet, rewardFinished, updateOptions, type Wallet } from './storage/studio';
+import { isFinished, loadWallet, markRepainting, rewardFinished, updateOptions, type Wallet } from './storage/studio';
 import { ArtistNameDialog } from './components/ArtistNameDialog';
 import { forgetArt } from './studio/artImage';
 import { preloadShowcase } from './studio/preload';
@@ -215,6 +215,7 @@ export default function App() {
       const project = replaceId
         ? await replaceProject(replaceId, name, photo, finalPuzzle, settings, resolution, credit)
         : await createProject(name, photo, finalPuzzle, settings, resolution, credit);
+      if (replaceId) setWallet(await markRepainting(replaceId));
       setDraft(null);
       setActiveProject(project);
     } catch (err) {

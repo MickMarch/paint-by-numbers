@@ -25,8 +25,12 @@ export interface Wallet {
   coins: number;
   /** Paintings that already paid out (or were finished before coins), so each pays at most once. */
   rewarded: string[];
-  /** When each painting was finished, for the signature. */
+  /** When each painting was last finished, for the signature. Kept after a painting is deleted. */
   finishedAt: Record<string, number>;
+  /** Every completion ever, counting repaints and deleted paintings; unlocks rooms. */
+  completedTotal: number;
+  /** Paintings remade in place: finishing one again counts, but pays no second time. */
+  repainting: string[];
   /** Paintings finished before coins existed are recorded once, without paying. */
   baselineDone: boolean;
   owned: string[];
@@ -49,6 +53,8 @@ function emptyWallet(): Wallet {
     coins: 0,
     rewarded: [],
     finishedAt: {},
+    completedTotal: 0,
+    repainting: [],
     baselineDone: false,
     owned: [],
     room: STARTING_ROOM,
@@ -79,7 +85,9 @@ export async function loadWallet(): Promise<Wallet> {
   for (const room of Object.keys(equipped) as RoomId[]) {
     equipped[room] = { ...equipped[room], ...stored.equipped?.[room] };
   }
-  const wallet = { ...base, ...stored, equipped } as Wallet;
+  // Wallets from before the all-time counter start from the paintings they remember.
+  const completedTotal = stored.completedTotal ?? Object.keys(stored.finishedAt ?? {}).length;
+  const wallet = { ...base, ...stored, equipped, completedTotal } as Wallet;
   return roomUnlocked(wallet, wallet.room) ? wallet : { ...wallet, room: STARTING_ROOM };
 }
 
@@ -95,27 +103,40 @@ async function paintingCoins(id: string): Promise<number> {
 export async function rewardFinished(projects: ProjectMeta[]): Promise<{ wallet: Wallet; earned: number }> {
   const wallet = await loadWallet();
   const rewarded = new Set(wallet.rewarded);
-  const fresh = projects.filter((project) => isFinished(project) && !rewarded.has(project.id));
-  if (fresh.length === 0 && wallet.baselineDone) return { wallet, earned: 0 };
+  const repainting = new Set(wallet.repainting);
+  const finishedNow = projects.filter(isFinished);
+  const fresh = finishedNow.filter((project) => !rewarded.has(project.id));
+  const repainted = finishedNow.filter((project) => repainting.has(project.id));
+  if (fresh.length === 0 && repainted.length === 0 && wallet.baselineDone) return { wallet, earned: 0 };
   let earned = 0;
   if (wallet.baselineDone) {
     for (const project of fresh) earned += await paintingCoins(project.id);
   }
   const finishedAt = { ...wallet.finishedAt };
   for (const project of fresh) finishedAt[project.id] ??= project.updatedAt;
+  for (const project of repainted) finishedAt[project.id] = project.updatedAt;
   const next: Wallet = {
     ...wallet,
     coins: wallet.coins + earned,
     rewarded: [...wallet.rewarded, ...fresh.map((project) => project.id)],
     finishedAt,
+    completedTotal: wallet.completedTotal + fresh.length + repainted.length,
+    repainting: wallet.repainting.filter((id) => !repainted.some((project) => project.id === id)),
     baselineDone: true,
   };
   return { wallet: await saveWallet(next), earned };
 }
 
-/** Paintings ever finished on this device, including ones since deleted. */
+/** Paintings ever finished on this device, including repaints and ones since deleted. */
 export function finishedCount(wallet: Wallet): number {
-  return Object.keys(wallet.finishedAt).length;
+  return Math.max(wallet.completedTotal, Object.keys(wallet.finishedAt).length);
+}
+
+/** A finished painting is being remade in place, so finishing it again counts as a new completion. */
+export async function markRepainting(id: string): Promise<Wallet> {
+  const wallet = await loadWallet();
+  if (!wallet.rewarded.includes(id) || wallet.repainting.includes(id)) return wallet;
+  return saveWallet({ ...wallet, repainting: [...wallet.repainting, id] });
 }
 
 export function roomUnlocked(wallet: Wallet, room: RoomId): boolean {
@@ -198,11 +219,13 @@ export async function grantCoins(wallet: Wallet, amount: number): Promise<Wallet
 /** Combines a wallet from a backup with this device's, never losing coins or purchases. */
 export function mergeWallets(local: Wallet, incoming: Partial<Wallet>): Wallet {
   if (incoming.version !== WALLET_VERSION) return local;
+  const finishedAt = { ...incoming.finishedAt, ...local.finishedAt };
   return {
     ...local,
     coins: Math.max(local.coins, incoming.coins ?? 0),
     rewarded: [...new Set([...local.rewarded, ...(incoming.rewarded ?? [])])],
-    finishedAt: { ...incoming.finishedAt, ...local.finishedAt },
+    finishedAt,
+    completedTotal: Math.max(local.completedTotal, incoming.completedTotal ?? 0, Object.keys(finishedAt).length),
     owned: [...new Set([...local.owned, ...(incoming.owned ?? [])])],
     artistName: local.artistName || incoming.artistName || '',
   };

@@ -126,12 +126,16 @@ export function mesh(geometry: THREE.BufferGeometry, material: THREE.Material | 
 /** Nameplates hang this far below the art in the gallery. */
 export const NAMEPLATE = { gapBelow: 0.07, depth: 0.008 };
 
-/** The museum's chair rail runs just under the tallest art; the floor drops to fit the wainscot. */
-const MUSEUM_FLOOR = { railGap: 0.06, wainscotMin: 0.3, baseboard: 0.16 };
+/** Carved museum panels frame the art evenly on every side, so the art sits in their center. */
+export const MUSEUM_PANEL = { margin: 0.12, border: 0.07, railGap: 0.04 };
+
+/** The museum's chair rail runs under the panels; the floor drops to fit the wainscot. */
+const MUSEUM_FLOOR = { wainscotMin: 0.3, baseboard: 0.16 };
 export const MUSEUM_BASEBOARD = MUSEUM_FLOOR.baseboard;
 
 export function museumRailY(layout: Layout): number {
-  return layout.artY - layout.fitHeight / 2 - MUSEUM_FLOOR.railGap;
+  const { margin, border, railGap } = MUSEUM_PANEL;
+  return layout.artY - layout.fitHeight / 2 - margin - border - railGap;
 }
 
 export function museumFloorY(layout: Layout): number {

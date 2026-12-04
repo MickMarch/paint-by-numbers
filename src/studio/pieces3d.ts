@@ -561,8 +561,8 @@ function nameplate(spec: PieceSpec): THREE.Group | null {
 /** A small reading stand on the museum floor, in front of the art and behind the rope. */
 const STAND = {
   z: 0.45,
-  /** Height of the plate's center above the floor. */
-  height: 0.5,
+  /** The plate's center sits this far below the bottom of the tallest art, whatever the floor height. */
+  belowArt: 0.12,
   /** Leans the plate back so it faces up toward the viewer. */
   tilt: 0.6,
   postRadius: 0.018,
@@ -580,7 +580,8 @@ function onStand(plate: THREE.Group, layout: Layout): THREE.Group {
   const stand = new THREE.Group();
   const material = new THREE.MeshStandardMaterial(STAND.material);
   const floorY = museumFloorY(layout) - layout.artY;
-  const postHeight = STAND.height - STAND.baseHeight - STAND.postGap;
+  const headY = -layout.fitHeight / 2 - STAND.belowArt;
+  const postHeight = headY - floorY - STAND.baseHeight - STAND.postGap;
   const post = mesh(new THREE.CylinderGeometry(STAND.postRadius, STAND.postRadius, postHeight, 12), material);
   post.position.set(0, floorY + STAND.baseHeight + postHeight / 2, -STAND.postBack);
   const base = mesh(
@@ -590,7 +591,7 @@ function onStand(plate: THREE.Group, layout: Layout): THREE.Group {
   base.position.y = floorY + STAND.baseHeight / 2;
 
   const head = new THREE.Group();
-  head.position.y = floorY + STAND.height;
+  head.position.y = headY;
   head.rotation.x = -STAND.tilt;
   const backing = mesh(
     new RoundedBoxGeometry(

@@ -25,6 +25,7 @@ import {
   type Layout,
   type TextureKey,
   MUSEUM_BASEBOARD,
+  MUSEUM_PANEL,
   museumFloorY,
   museumRailY,
 } from './three-common';
@@ -432,7 +433,7 @@ const WAINSCOT = { panelInset: 0.05 };
 function museumLayout(layout: Layout): { layout: Layout; railY: number } {
   return { layout: { ...layout, floorY: museumFloorY(layout) }, railY: museumRailY(layout) };
 }
-const PANEL = { margin: 0.16, border: 0.07, depth: 0.03, bevel: 0.012, railGap: 0.03 };
+const PANEL = { ...MUSEUM_PANEL, depth: 0.03, bevel: 0.012 };
 const CORNICE = { height: 1.32, layers: 3 };
 
 function trimMaterial(color: number, gold: boolean): THREE.MeshStandardMaterial {
@@ -467,17 +468,15 @@ async function buildMuseum(look: RoomLook, screenLayout: Layout): Promise<THREE.
 
   if (tier.panel) {
     const trim = trimMaterial(tier.panel.color, tier.panel.gold);
+    // Centered on the art, with the same margin all round.
     const innerW = (layout.fitHalfWidth + PANEL.margin) * 2;
-    // From just above the chair rail (clearing the nameplate) to a margin over the tallest art.
-    const innerBottom = railY + PANEL.railGap + PANEL.border;
-    const innerTop = layout.artY + layout.fitHeight / 2 + PANEL.margin;
-    const innerH = innerTop - innerBottom;
+    const innerH = layout.fitHeight + PANEL.margin * 2;
     for (const x of xs) {
       const panel = mesh(
         ringGeometry(innerW + PANEL.border * 2, innerH + PANEL.border * 2, innerW, innerH, PANEL.depth, PANEL.bevel),
         trim,
       );
-      panel.position.set(x, (innerTop + innerBottom) / 2, WALL_Z);
+      panel.position.set(x, layout.artY, WALL_Z);
       group.add(panel);
     }
   }

@@ -34,6 +34,7 @@ import {
 } from './storage/projects';
 import { isFinished, loadWallet, rewardFinished, type Wallet } from './storage/studio';
 import { forgetArt } from './studio/artImage';
+import { preloadShowcase } from './studio/preload';
 
 /** Long side of the photo copy used for Look thumbnails. */
 const THUMBNAIL_MAX_SIDE = 180;
@@ -128,6 +129,13 @@ export default function App() {
   useEffect(() => {
     void refreshProjects();
   }, []);
+
+  const firstFinishedId = projects?.find(isFinished)?.id;
+  const equipped = wallet?.equipped;
+  useEffect(() => {
+    if (!equipped || showcaseOpen) return;
+    return preloadShowcase(firstFinishedId, equipped);
+  }, [firstFinishedId, equipped, showcaseOpen]);
 
   const startDraft = (nextDraft: Draft, draftSettings: TuningSettings, draftResolution: number) => {
     setError(null);

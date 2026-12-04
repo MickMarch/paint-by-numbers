@@ -1705,75 +1705,13 @@ body,
   gap: 8px;
 }
 
-.room-scene {
+.showcase-canvas {
   position: absolute;
   inset: 0;
   z-index: 0;
-  pointer-events: none;
-}
-
-.room-floor {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 9%;
-  background: repeating-conic-gradient(#e6dfd1 0 25%, #fbf8f2 0 50%) 0 0 / 44px 44px;
-  border-top: 4px solid #d9cfbd;
-}
-
-.room-gallery .room-floor {
-  height: 15%;
-  background: var(--wood-boards);
-  border-top: 10px solid #ffffff;
-}
-
-.room-museum .room-floor {
-  height: 15%;
-  background: repeating-linear-gradient(90deg, #3b2a22 0 70px, #2c1f19 70px 72px);
-  border-top: 10px solid #c9a24a;
-}
-
-.fridge {
-  position: absolute;
-  left: 50%;
-  bottom: 5%;
-  width: min(86vw, 500px);
-  height: 84%;
-  transform: translateX(-50%);
-  border-radius: 28px 28px 12px 12px;
-  background: var(--fridge-steel);
-  box-shadow:
-    inset 0 0 0 2px #c9d1d8,
-    0 22px 40px rgb(0 0 0 / 0.18);
-}
-
-.fridge-freezer {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 30%;
-  height: 3px;
-  background: #b5bec6;
-}
-
-.fridge-handle {
-  position: absolute;
-  right: 18px;
-  width: 10px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, #aab3bb, #e9edf0, #9aa5ae);
-  box-shadow: 0 2px 4px rgb(0 0 0 / 0.2);
-}
-
-.fridge-handle-top {
-  top: 9%;
-  height: 15%;
-}
-
-.fridge-handle-bottom {
-  top: 35%;
-  height: 22%;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .art-stage {
@@ -1782,191 +1720,66 @@ body,
   display: grid;
   place-items: center;
   min-height: 0;
-  perspective: 1000px;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-}
-
-.art-card {
-  position: relative;
-  transform: translateX(var(--drag)) rotateZ(calc(var(--hang) + var(--roll))) rotateY(var(--tilt-x))
-    rotateX(var(--tilt-y));
-  transform-style: preserve-3d;
-  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.3, 1.2);
-  filter: drop-shadow(0 14px 16px rgb(0 0 0 / 0.3));
   cursor: grab;
 }
 
-.art-card.is-dragging {
-  transition: none;
+.art-stage:active {
   cursor: grabbing;
 }
 
-.art-card.enter-from-right {
-  animation: art-in-right 0.45s ease-out;
+.showcase-fallback {
+  max-width: min(80vw, 420px);
+  max-height: 50dvh;
+  box-shadow: 0 14px 30px rgb(0 0 0 / 0.3);
 }
 
-.art-card.enter-from-left {
-  animation: art-in-left 0.45s ease-out;
-}
-
-@keyframes art-in-right {
-  from {
-    opacity: 0;
-    transform: translateX(70vw) rotateY(-35deg) rotateZ(8deg);
-  }
-}
-
-@keyframes art-in-left {
-  from {
-    opacity: 0;
-    transform: translateX(-70vw) rotateY(35deg) rotateZ(-8deg);
-  }
-}
-
-.art-surface {
-  position: relative;
-  overflow: hidden;
-  background: #ffffff;
-}
-
-.art-surface img {
-  display: block;
-  max-width: min(68vw, 400px);
-  max-height: 46dvh;
-  pointer-events: none;
-}
-
-.art-loading {
-  display: block;
-  width: min(60vw, 320px);
-  aspect-ratio: 4 / 3;
-  background: #f1f1f4;
-}
-
-.art-paper,
-.art-glare {
+/* Covers the room until it and the first picture are in place, then fades away. */
+.showcase-curtain {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-}
-
-.paper-crinkled .art-paper {
-  background: var(--tex-crinkle) center / cover;
-  mix-blend-mode: multiply;
-  opacity: 0.55;
-}
-
-.paper-canvas .art-paper {
-  background: var(--tex-weave);
-  mix-blend-mode: multiply;
-}
-
-.paper-watercolor .art-paper {
-  background: var(--tex-grain);
-  mix-blend-mode: overlay;
-  opacity: 0.35;
-}
-
-/* A soft highlight follows the tilt, with a faint rainbow sheen like a shiny card. */
-.art-glare {
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
   background:
-    radial-gradient(circle at var(--glare-x) var(--glare-y), rgb(255 255 255 / 0.55), transparent 55%),
-    linear-gradient(
-      115deg,
-      transparent 20%,
-      rgb(255 0 150 / 0.14) 36%,
-      rgb(0 200 255 / 0.14) 50%,
-      rgb(255 230 0 / 0.14) 64%,
-      transparent 80%
-    );
-  background-size:
-    100% 100%,
-    250% 250%;
-  background-position:
-    0 0,
-    var(--glare-x) var(--glare-y);
-  mix-blend-mode: soft-light;
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.12) 0 6px, transparent 6px 34px, rgb(255 255 255 / 0.08) 34px 40px),
+    linear-gradient(#8f1d2c, #5e101c);
+  color: #fdf3e3;
+  font-weight: 600;
+  transition:
+    transform 0.7s cubic-bezier(0.6, 0, 0.3, 1),
+    opacity 0.7s;
+}
+
+.showcase-curtain.is-open {
+  transform: translateY(-100%);
   opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.art-card.is-dragging .art-glare,
-.art-stage:hover .art-glare {
-  opacity: 1;
-}
-
-.art-magnet {
-  position: absolute;
-  top: -14px;
-  left: 50%;
-  width: 32px;
-  height: 32px;
-  margin-left: -16px;
-  border-radius: 50%;
-  background: var(--magnet-red);
-  box-shadow: 0 3px 5px rgb(0 0 0 / 0.35);
-}
-
-.art-tape {
-  position: absolute;
-  top: -8px;
-  width: 74px;
-  height: 22px;
-  background: var(--tape-yellow);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
-}
-
-.art-tape-left {
-  left: -22px;
-  transform: rotate(-35deg);
-}
-
-.art-tape-right {
-  right: -22px;
-  transform: rotate(35deg);
-}
-
-.frame-wood {
-  padding: 16px;
-  background: #fbfaf6;
-  border: 14px solid transparent;
-  border-image: var(--wood-frame) 1;
-}
-
-.frame-modern {
-  padding: 26px;
-  background: #ffffff;
-  border: 5px solid #18181b;
-}
-
-.frame-gold {
-  padding: 18px;
-  background: #fbf7ec;
-  border: 18px solid transparent;
-  border-image: var(--gold-leaf) 1;
-}
-
-.room-light {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
   pointer-events: none;
 }
 
-.light-spotlight .room-light {
-  background: radial-gradient(
-    ellipse 48% 52% at 50% 46%,
-    rgb(255 236 190 / 0.2) 0%,
-    rgb(255 236 190 / 0.05) 50%,
-    rgb(0 0 0 / 0.55) 100%
-  );
+.curtain-brush {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 5px solid rgb(253 243 227 / 0.25);
+  border-top-color: #f2c94c;
+  animation: curtain-spin 0.9s linear infinite;
 }
 
-.light-evening .room-light {
-  background: radial-gradient(ellipse at 50% 40%, rgb(255 190 110 / 0.18), rgb(120 60 20 / 0.4));
-  mix-blend-mode: multiply;
+@keyframes curtain-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .curtain-brush {
+    animation: none;
+  }
 }
 
 .showcase-empty {

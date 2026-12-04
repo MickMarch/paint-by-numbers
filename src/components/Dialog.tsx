@@ -1,15 +1,17 @@
 import { useEffect, type ReactNode } from 'react';
 
 const ESCAPE_KEY = 'Escape';
+const DEFAULT_CLOSE_LABEL = 'Cancel';
 
 interface DialogProps {
   title: string;
   onClose(): void;
   children: ReactNode;
+  closeLabel?: string;
 }
 
 /** Centered card over a dimmed screen. Tapping outside or pressing Escape closes it. */
-export function Dialog({ title, onClose, children }: DialogProps) {
+export function Dialog({ title, onClose, children, closeLabel = DEFAULT_CLOSE_LABEL }: DialogProps) {
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => event.key === ESCAPE_KEY && onClose();
     window.addEventListener('keydown', handleKey);
@@ -28,7 +30,7 @@ export function Dialog({ title, onClose, children }: DialogProps) {
         <h2 id="dialog-title">{title}</h2>
         {children}
         <button type="button" className="link-button dialog-cancel" onClick={onClose}>
-          Cancel
+          {closeLabel}
         </button>
       </div>
     </div>

@@ -1642,3 +1642,599 @@ body,
     opacity: 0;
   }
 }
+
+/* Showcase: finished art hung in a room the player decorates with coins. */
+:root {
+  /* Paper textures are drawn once by the browser from tiny SVG noise filters. */
+  --tex-crinkle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.008 0.012' numOctaves='6' seed='4'/%3E%3CfeDiffuseLighting lighting-color='white' surfaceScale='9' diffuseConstant='1.1'%3E%3CfeDistantLight azimuth='230' elevation='40'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E");
+  --tex-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' seed='9'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --tex-weave: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.07) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.07) 0 1px, transparent 1px 3px);
+  --fridge-steel: linear-gradient(90deg, #dfe5ea, #f8fafb 18%, #eef2f5 60%, #d5dce2);
+  --wood-boards: repeating-linear-gradient(90deg, #b07d4f 0 58px, #8f6038 58px 60px, #b8875a 60px 118px, #8f6038 118px 120px);
+  --gold-leaf: linear-gradient(135deg, #f7e08a, #b8862b 30%, #fff1b0 50%, #a8761c 70%, #f3d77a);
+  --wood-frame: linear-gradient(135deg, #a0672f, #6b3f1c 50%, #b47a3c);
+  --magnet-red: radial-gradient(circle at 35% 30%, #ff9a9a, #d62839 55%, #8c1222);
+  --tape-yellow: rgb(255 214 102 / 0.8);
+  --coin-ink: #7a4b00;
+}
+
+.showcase {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: calc(100dvh - var(--channel-banner-height));
+  overflow: hidden;
+  background: linear-gradient(#f7efe1, #efe3cf);
+}
+
+.showcase.room-gallery {
+  background: linear-gradient(#f6f3ec, #ebe6dc);
+}
+
+.showcase.room-museum {
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.09) 0 2px, transparent 2px 46px),
+    linear-gradient(#7a2129, #5a161c);
+}
+
+.showcase-header {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  padding-top: max(12px, var(--screen-safe-top));
+}
+
+.showcase-header h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+  text-align: center;
+}
+
+.room-museum .showcase-header h1 {
+  color: #fdf3e3;
+}
+
+.showcase-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.room-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.room-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 9%;
+  background: repeating-conic-gradient(#e6dfd1 0 25%, #fbf8f2 0 50%) 0 0 / 44px 44px;
+  border-top: 4px solid #d9cfbd;
+}
+
+.room-gallery .room-floor {
+  height: 15%;
+  background: var(--wood-boards);
+  border-top: 10px solid #ffffff;
+}
+
+.room-museum .room-floor {
+  height: 15%;
+  background: repeating-linear-gradient(90deg, #3b2a22 0 70px, #2c1f19 70px 72px);
+  border-top: 10px solid #c9a24a;
+}
+
+.fridge {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  width: min(86vw, 500px);
+  height: 84%;
+  transform: translateX(-50%);
+  border-radius: 28px 28px 12px 12px;
+  background: var(--fridge-steel);
+  box-shadow:
+    inset 0 0 0 2px #c9d1d8,
+    0 22px 40px rgb(0 0 0 / 0.18);
+}
+
+.fridge-freezer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 30%;
+  height: 3px;
+  background: #b5bec6;
+}
+
+.fridge-handle {
+  position: absolute;
+  right: 18px;
+  width: 10px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #aab3bb, #e9edf0, #9aa5ae);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.2);
+}
+
+.fridge-handle-top {
+  top: 9%;
+  height: 15%;
+}
+
+.fridge-handle-bottom {
+  top: 35%;
+  height: 22%;
+}
+
+.art-stage {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  perspective: 1000px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.art-card {
+  position: relative;
+  transform: translateX(var(--drag)) rotateZ(calc(var(--hang) + var(--roll))) rotateY(var(--tilt-x))
+    rotateX(var(--tilt-y));
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+  filter: drop-shadow(0 14px 16px rgb(0 0 0 / 0.3));
+  cursor: grab;
+}
+
+.art-card.is-dragging {
+  transition: none;
+  cursor: grabbing;
+}
+
+.art-card.enter-from-right {
+  animation: art-in-right 0.45s ease-out;
+}
+
+.art-card.enter-from-left {
+  animation: art-in-left 0.45s ease-out;
+}
+
+@keyframes art-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(70vw) rotateY(-35deg) rotateZ(8deg);
+  }
+}
+
+@keyframes art-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-70vw) rotateY(35deg) rotateZ(-8deg);
+  }
+}
+
+.art-surface {
+  position: relative;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.art-surface img {
+  display: block;
+  max-width: min(68vw, 400px);
+  max-height: 46dvh;
+  pointer-events: none;
+}
+
+.art-loading {
+  display: block;
+  width: min(60vw, 320px);
+  aspect-ratio: 4 / 3;
+  background: #f1f1f4;
+}
+
+.art-paper,
+.art-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.paper-crinkled .art-paper {
+  background: var(--tex-crinkle) center / cover;
+  mix-blend-mode: multiply;
+  opacity: 0.55;
+}
+
+.paper-canvas .art-paper {
+  background: var(--tex-weave);
+  mix-blend-mode: multiply;
+}
+
+.paper-watercolor .art-paper {
+  background: var(--tex-grain);
+  mix-blend-mode: overlay;
+  opacity: 0.35;
+}
+
+/* A soft highlight follows the tilt, with a faint rainbow sheen like a shiny card. */
+.art-glare {
+  background:
+    radial-gradient(circle at var(--glare-x) var(--glare-y), rgb(255 255 255 / 0.55), transparent 55%),
+    linear-gradient(
+      115deg,
+      transparent 20%,
+      rgb(255 0 150 / 0.14) 36%,
+      rgb(0 200 255 / 0.14) 50%,
+      rgb(255 230 0 / 0.14) 64%,
+      transparent 80%
+    );
+  background-size:
+    100% 100%,
+    250% 250%;
+  background-position:
+    0 0,
+    var(--glare-x) var(--glare-y);
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.art-card.is-dragging .art-glare,
+.art-stage:hover .art-glare {
+  opacity: 1;
+}
+
+.art-magnet {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 32px;
+  height: 32px;
+  margin-left: -16px;
+  border-radius: 50%;
+  background: var(--magnet-red);
+  box-shadow: 0 3px 5px rgb(0 0 0 / 0.35);
+}
+
+.art-tape {
+  position: absolute;
+  top: -8px;
+  width: 74px;
+  height: 22px;
+  background: var(--tape-yellow);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+}
+
+.art-tape-left {
+  left: -22px;
+  transform: rotate(-35deg);
+}
+
+.art-tape-right {
+  right: -22px;
+  transform: rotate(35deg);
+}
+
+.frame-wood {
+  padding: 16px;
+  background: #fbfaf6;
+  border: 14px solid transparent;
+  border-image: var(--wood-frame) 1;
+}
+
+.frame-modern {
+  padding: 26px;
+  background: #ffffff;
+  border: 5px solid #18181b;
+}
+
+.frame-gold {
+  padding: 18px;
+  background: #fbf7ec;
+  border: 18px solid transparent;
+  border-image: var(--gold-leaf) 1;
+}
+
+.room-light {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.light-spotlight .room-light {
+  background: radial-gradient(
+    ellipse 48% 52% at 50% 46%,
+    rgb(255 236 190 / 0.2) 0%,
+    rgb(255 236 190 / 0.05) 50%,
+    rgb(0 0 0 / 0.55) 100%
+  );
+}
+
+.light-evening .room-light {
+  background: radial-gradient(ellipse at 50% 40%, rgb(255 190 110 / 0.18), rgb(120 60 20 / 0.4));
+  mix-blend-mode: multiply;
+}
+
+.showcase-empty {
+  max-width: 280px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 0.9);
+  text-align: center;
+  color: var(--muted);
+}
+
+.showcase-footer {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  gap: 8px;
+  padding: 8px 16px 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+.showcase-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.nav-arrow {
+  width: 44px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.placard {
+  display: grid;
+  min-width: 0;
+  max-width: 240px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.12);
+  text-align: center;
+}
+
+.placard strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.placard span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.showcase-actions {
+  justify-content: space-around;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  border: 0;
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 0.85);
+}
+
+/* Coins */
+
+.coin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid #f2c94c;
+  border-radius: 999px;
+  background: #fff7d6;
+  color: var(--coin-ink);
+  font-weight: 700;
+}
+
+.coin-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.coin-rim {
+  fill: #f2b705;
+}
+
+.coin-face {
+  fill: #ffd84d;
+}
+
+.coin-star {
+  fill: #fff3b0;
+  stroke: #c98a00;
+  stroke-width: 0.6;
+}
+
+.gallery-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.gallery-header h1 {
+  margin: 0;
+}
+
+.finish-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--coin-ink);
+}
+
+.showcase-card {
+  gap: 6px;
+  padding: 0 0 8px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.showcase-card-fridge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  background: var(--fridge-steel);
+}
+
+.showcase-card-fridge img {
+  width: 60%;
+  border: 3px solid #ffffff;
+  box-shadow: 0 4px 8px rgb(0 0 0 / 0.25);
+  transform: rotate(-3deg);
+}
+
+.showcase-card-fridge::after {
+  content: '';
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: var(--magnet-red);
+}
+
+/* Shop */
+
+.shop-balance {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shop-tabs {
+  margin-bottom: 12px;
+}
+
+.shop-items {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shop-item {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.shop-text {
+  display: grid;
+  min-width: 0;
+}
+
+.shop-text span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.shop-buy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.shop-state {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.shop-sample {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+
+.sample-fridge {
+  background: var(--fridge-steel);
+}
+
+.sample-gallery {
+  background: linear-gradient(#f6f3ec 70%, #b07d4f 70%);
+}
+
+.sample-museum {
+  background: linear-gradient(#7a2129 70%, #3b2a22 70%);
+}
+
+.sample-magnet {
+  background: var(--magnet-red) center / 60% 60% no-repeat, #ffffff;
+}
+
+.sample-tape {
+  background: linear-gradient(var(--tape-yellow), var(--tape-yellow)) center / 80% 30% no-repeat, #ffffff;
+}
+
+.sample-wood {
+  border: 8px solid transparent;
+  border-image: var(--wood-frame) 1;
+}
+
+.sample-modern {
+  border: 4px solid #18181b;
+}
+
+.sample-gold {
+  border: 8px solid transparent;
+  border-image: var(--gold-leaf) 1;
+}
+
+.sample-daylight {
+  background: #fffbea;
+}
+
+.sample-spotlight {
+  background: radial-gradient(circle, #fff1c8 0 30%, #2b2b30 75%);
+}
+
+.sample-evening {
+  background: linear-gradient(135deg, #ffcf8a, #b8642a);
+}
+
+.sample-crinkled {
+  background: var(--tex-crinkle) center / cover;
+}
+
+.sample-canvas {
+  background: var(--tex-weave), #f8f5ee;
+}
+
+.sample-watercolor {
+  background: var(--tex-grain), #ffffff;
+  background-blend-mode: soft-light;
+}

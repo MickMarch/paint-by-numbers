@@ -10,6 +10,7 @@
  */
 import { STORAGE_NAMESPACE } from '../channel';
 import { STORES, dbGetAll, dbPutMany, type StoreName } from './db';
+import { loadWallet, mergeWallets, type Wallet } from './studio';
 
 const MAGIC = 'PBNBAK01';
 const FORMAT_VERSION = 1;
@@ -198,6 +199,9 @@ export async function restoreBackup(file: Blob): Promise<RestoreResult> {
       if (accepted.has(decoded.id)) writes.push({ store, value: decoded });
     }
   }
+  // The wallet belongs to no painting, so it is merged rather than replaced.
+  const incomingWallet = (manifest.stores[STORES.studio] ?? [])[0] as Partial<Wallet> | undefined;
+  if (incomingWallet) writes.push({ store: STORES.studio, value: mergeWallets(await loadWallet(), incomingWallet) });
   if (writes.length > 0) await dbPutMany(writes);
   return result;
 }

@@ -1,7 +1,8 @@
 import { STORAGE_NAMESPACE } from '../channel';
 
 const DB_NAME = STORAGE_NAMESPACE;
-const DB_VERSION = 1;
+/** Version 2 added the studio store. */
+const DB_VERSION = 2;
 
 export const STORES = {
   /** Lightweight per-project info for the gallery. */
@@ -12,6 +13,8 @@ export const STORES = {
   progress: 'progress',
   /** Small progress image for the gallery. */
   thumbs: 'thumbs',
+  /** Coins and showcase decorations; one wallet record, not tied to a project. */
+  studio: 'studio',
 } as const;
 
 export type StoreName = (typeof STORES)[keyof typeof STORES];

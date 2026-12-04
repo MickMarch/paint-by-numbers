@@ -4,13 +4,14 @@ import type { DailyPreview } from '../engine/dailyPhoto';
 import { DailyPhotoCards } from './DailyPhotoCards';
 import { BACKUP_ACCEPT } from '../storage/backup';
 import { loadThumbnail, type ProjectMeta } from '../storage/projects';
+import { isFinished } from '../storage/studio';
+import { CoinIcon } from './CoinIcon';
 import { isIos, isStandalone } from '../pwa/useInstallPrompt';
 import { InstallBanner } from './InstallBanner';
 import { RemakeDialog, type RemakeMode } from './RemakeDialog';
 import { SafetyPanel } from './SafetyPanel';
 
 const IMAGE_ACCEPT = 'image/*';
-const COMPLETE_PERCENT = 100;
 const DELETE_CONFIRM = (name: string) => `Delete "${name}"? This cannot be undone.`;
 
 interface GalleryScreenProps {
@@ -29,6 +30,8 @@ interface GalleryScreenProps {
   backupMessage: string | null;
   onBackup(): void;
   onRestore(file: File): void;
+  coins: number;
+  onOpenShowcase(): void;
 }
 
 function useThumbnailUrls(projects: ProjectMeta[] | null): Record<string, string> {
@@ -82,6 +85,10 @@ export function GalleryScreen(props: GalleryScreenProps) {
     if (window.confirm(DELETE_CONFIRM(project.name))) props.onDelete(project.id);
   };
 
+  const finished = (projects ?? []).filter(isFinished);
+  const inProgress = (projects ?? []).filter((project) => !isFinished(project));
+  const latestFinished = finished[0];
+
   const chooseLabel = props.loadingPhoto ? 'Loading photo...' : 'Choose a photo';
   const hasProjects = projects !== null && projects.length > 0;
 
@@ -124,6 +131,9 @@ export function GalleryScreen(props: GalleryScreenProps) {
     <main className="gallery" onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
       <header className="gallery-header">
         <h1>Your paintings</h1>
+        <span className="coin-chip" aria-label={`${props.coins} coins`}>
+          <CoinIcon /> {props.coins}
+        </span>
       </header>
       <SafetyPanel
         projects={projects}
@@ -143,7 +153,18 @@ export function GalleryScreen(props: GalleryScreenProps) {
           <span>{props.loadingPhoto ? 'Loading photo...' : 'New painting'}</span>
           <input type="file" accept={IMAGE_ACCEPT} onChange={handleFileInput} hidden />
         </label>
-        {projects.map((project) => (
+        <button type="button" className="gallery-card showcase-card" onClick={props.onOpenShowcase}>
+          <span className="showcase-card-fridge">
+            {latestFinished && thumbnails[latestFinished.id] && <img src={thumbnails[latestFinished.id]} alt="" />}
+          </span>
+          <span className="card-title">My art</span>
+          <span className="card-status">
+            {finished.length === 0
+              ? 'Finish a painting to hang it here'
+              : `${finished.length} finished ${finished.length === 1 ? 'painting' : 'paintings'}`}
+          </span>
+        </button>
+        {inProgress.map((project) => (
           <article key={project.id} className="gallery-card">
             <button type="button" className="card-open" onClick={() => props.onOpen(project.id)}>
               <span className="card-thumb">
@@ -153,9 +174,7 @@ export function GalleryScreen(props: GalleryScreenProps) {
               <span className="card-progress">
                 <span className="card-bar" style={{ width: `${project.percent}%` }} />
               </span>
-              <span className="card-status">
-                {project.percent >= COMPLETE_PERCENT ? 'Finished' : `${project.percent}% painted`}
-              </span>
+              <span className="card-status">{`${project.percent}% painted`}</span>
             </button>
             <div className="card-actions">
               <button type="button" className="link-button" onClick={() => setRemakeTarget(project)}>

@@ -5,6 +5,7 @@ import { PlayScreen } from './components/PlayScreen';
 import { PrintKitScreen } from './components/PrintKitScreen';
 import type { RemakeMode } from './components/RemakeDialog';
 import { SaveImageDialog } from './components/SaveImageDialog';
+import { ShowcaseScreen } from './components/ShowcaseScreen';
 import { PuzzleEngine } from './engine/client';
 import {
   DEFAULT_BEAD_SHORT_SIDE,
@@ -31,6 +32,8 @@ import {
   type LoadedProject,
   type ProjectMeta,
 } from './storage/projects';
+import { isFinished, loadWallet, rewardFinished, type Wallet } from './storage/studio';
+import { forgetArt } from './studio/artImage';
 
 /** Long side of the photo copy used for Look thumbnails. */
 const THUMBNAIL_MAX_SIDE = 180;
@@ -97,6 +100,8 @@ export default function App() {
   const [activeProject, setActiveProject] = useState<LoadedProject | null>(null);
   const [printProject, setPrintProject] = useState<LoadedProject | null>(null);
   const [saveProject, setSaveProject] = useState<LoadedProject | null>(null);
+  const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [showcaseOpen, setShowcaseOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fetchingDaily, setFetchingDaily] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState(preferences.lastBackupAt);
@@ -108,10 +113,16 @@ export default function App() {
 
   const refreshProjects = () =>
     listProjects()
-      .then(setProjects)
+      .then(async (list) => {
+        setProjects(list);
+        // Finished paintings pay coins once, including ones finished before coins existed.
+        const { wallet: paid } = await rewardFinished(list);
+        setWallet(paid);
+      })
       .catch((err: unknown) => {
         setProjects([]);
         setError(`Saved paintings are unavailable: ${String(err)}`);
+        void loadWallet().then(setWallet);
       });
 
   useEffect(() => {
@@ -175,6 +186,7 @@ export default function App() {
 
   const handleDelete = async (id: string) => {
     await deleteProject(id);
+    forgetArt(id);
     await refreshProjects();
   };
 
@@ -183,6 +195,7 @@ export default function App() {
     try {
       const finalPuzzle = withSurpriseColors(puzzle, settings);
       const { name, photo, credit, replaceId } = draft;
+      if (replaceId) forgetArt(replaceId);
       const project = replaceId
         ? await replaceProject(replaceId, name, photo, finalPuzzle, settings, resolution, credit)
         : await createProject(name, photo, finalPuzzle, settings, resolution, credit);
@@ -265,6 +278,36 @@ export default function App() {
     );
   }
 
+  const saveDialog = saveProject && (
+    <SaveImageDialog
+      name={saveProject.meta.name}
+      puzzle={saveProject.data.puzzle}
+      filled={saveProject.progress.filled}
+      onClose={() => setSaveProject(null)}
+    />
+  );
+
+  if (showcaseOpen && wallet) {
+    return (
+      <>
+        <ShowcaseScreen
+          finished={(projects ?? []).filter(isFinished)}
+          wallet={wallet}
+          onWalletChange={setWallet}
+          onClose={() => setShowcaseOpen(false)}
+          onSaveImage={handleSaveImage}
+          onPrint={handlePrint}
+          onRemake={(id, mode) => {
+            setShowcaseOpen(false);
+            void handleRemake(id, mode);
+          }}
+          onDelete={handleDelete}
+        />
+        {saveDialog}
+      </>
+    );
+  }
+
   return (
     <>
       <GalleryScreen
@@ -283,15 +326,10 @@ export default function App() {
         onBackup={handleBackup}
         onRestore={handleRestore}
         onSaveImage={handleSaveImage}
+        coins={wallet?.coins ?? 0}
+        onOpenShowcase={() => setShowcaseOpen(true)}
       />
-      {saveProject && (
-        <SaveImageDialog
-          name={saveProject.meta.name}
-          puzzle={saveProject.data.puzzle}
-          filled={saveProject.progress.filled}
-          onClose={() => setSaveProject(null)}
-        />
-      )}
+      {saveDialog}
     </>
   );
 }

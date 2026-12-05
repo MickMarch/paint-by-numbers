@@ -21,13 +21,13 @@ const WALLET_VERSION = 2;
 const COMPLETE_PERCENT = 100;
 /** Share of a painting's coins paid for repainting it: full with new settings, half for the same ones. */
 const REPAINT_SHARE = { changed: 1, same: 0.5 };
-/** Version 2 pays by areas painted, with prices five times higher; older coins are scaled to match. */
-const ECONOMY_VERSION = 2;
-const LEGACY_COIN_SCALE = 5;
+/** Version 3 pays by areas painted with matching prices; older balances are scaled to keep their buying power. */
+const ECONOMY_VERSION = 3;
+const LEGACY_COIN_SCALE: Record<number, number> = { 1: 1.5, 2: 0.3 };
 /** A bonus every this many finished paintings, counting repaints. */
-const MILESTONE = { every: 10, coins: 250 };
+const MILESTONE = { every: 10, coins: 50 };
 /** Paid once a day, for the first painting finished that day. */
-const DAILY_BONUS_COINS = 50;
+const DAILY_BONUS_COINS = 10;
 const DAY_PAD = 2;
 
 /** Coins, bought decorations and showcase options. One record per device. */
@@ -125,7 +125,8 @@ export async function loadWallet(): Promise<Wallet> {
 /** Coins from a wallet saved under an older economy, in today's values. */
 function currentCoins(stored: Partial<Wallet>): number {
   const coins = stored.coins ?? 0;
-  return (stored.economy ?? 1) < ECONOMY_VERSION ? coins * LEGACY_COIN_SCALE : coins;
+  const scale = LEGACY_COIN_SCALE[stored.economy ?? 1] ?? 1;
+  return Math.floor(coins * scale);
 }
 
 function localDay(date: Date): string {

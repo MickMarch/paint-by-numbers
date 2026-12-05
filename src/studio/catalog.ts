@@ -43,7 +43,7 @@ export interface RoomInfo {
 }
 
 /** One coin per this many painted areas or placed grid cells. Grid cells are quick to drag in, so they pay less each. */
-const UNITS_PER_COIN: Record<PuzzleKind, number> = { paint: 5, beads: 33 };
+const UNITS_PER_COIN: Record<PuzzleKind, number> = { paint: 5, beads: 55 };
 /** Even a tiny picture is worth something. */
 const MIN_PAINTING_COINS = 5;
 

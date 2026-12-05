@@ -11,6 +11,7 @@ import { isIos, isStandalone } from '../pwa/useInstallPrompt';
 import { InstallBanner } from './InstallBanner';
 import { RemakeDialog, type RemakeMode } from './RemakeDialog';
 import { SafetyPanel } from './SafetyPanel';
+import { SettingsButton } from './SettingsDialog';
 import { NextRoomBar } from './NextRoomBar';
 import type { RoomProgress } from '../storage/studio';
 
@@ -95,6 +96,9 @@ export function GalleryScreen(props: GalleryScreenProps) {
   if (!hasProjects) {
     return (
       <main className="welcome" onDragOver={(event) => event.preventDefault()} onDrop={handleDrop}>
+        <div className="welcome-settings">
+          <SettingsButton />
+        </div>
         <h1>Paint by Numbers</h1>
         <p>Turn any photo into a paint by numbers you can color in.</p>
         <label className="button primary welcome-button">
@@ -134,6 +138,7 @@ export function GalleryScreen(props: GalleryScreenProps) {
         <span className="coin-chip" aria-label={`${props.coins} coins`}>
           <CoinIcon /> {props.coins}
         </span>
+        <SettingsButton />
       </header>
       <SafetyPanel
         projects={projects}
@@ -189,7 +194,7 @@ export function GalleryScreen(props: GalleryScreenProps) {
                 Print
               </button>
               <button type="button" className="link-button" onClick={() => props.onSaveImage(project.id)}>
-                Save
+                Download
               </button>
               <button type="button" className="link-button danger" onClick={() => handleDelete(project)}>
                 Delete

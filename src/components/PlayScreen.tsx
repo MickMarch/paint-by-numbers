@@ -265,7 +265,7 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
           )}
           {isComplete && (
             <button type="button" className="button" onClick={() => setShowSave(true)}>
-              Save image
+              Save to device
             </button>
           )}
           {canPeek && (

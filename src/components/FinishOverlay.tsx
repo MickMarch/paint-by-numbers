@@ -112,7 +112,7 @@ export function FinishOverlay({
             Admire it
           </button>
           <button type="button" className="button" onClick={() => void thenDo(onSaveImage)()}>
-            Save image
+            Save to device
           </button>
           <button type="button" className="button finish-main" onClick={() => void thenDo(onGallery)()}>
             Back to gallery

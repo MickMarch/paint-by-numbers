@@ -8,7 +8,6 @@ import { NO_REGION, type BoardViewProps } from './boardViewProps';
 
 /** Beads may be zoomed far larger than paint pixels, since one unit is a whole bead. */
 const MAX_SCREEN_PX_PER_BEAD = 96;
-const BACKDROP_COLOR = '#ececf0';
 const DEFAULT_BRUSH_HEX = '#4f46e5';
 
 const HINT_FLIGHT_MS = 700;
@@ -36,10 +35,7 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
   const dropTargetRef = useRef(NO_CELL);
   propsRef.current = props;
 
-  const sprites = useMemo(
-    () => BeadSprites.forPuzzle(props.puzzle),
-    [props.puzzle],
-  );
+  const sprites = useMemo(() => BeadSprites.forPuzzle(props.puzzle), [props.puzzle]);
   const spritesRef = useRef(sprites);
   spritesRef.current = sprites;
 
@@ -102,8 +98,8 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
     if (!ctx) return;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = BACKDROP_COLOR;
-    ctx.fillRect(0, 0, viewWidth, viewHeight);
+    // The backdrop comes from the stylesheet, so it follows the light or dark theme.
+    ctx.clearRect(0, 0, viewWidth, viewHeight);
     const t = controller.transform;
 
     if (mode === 'original' && original) {

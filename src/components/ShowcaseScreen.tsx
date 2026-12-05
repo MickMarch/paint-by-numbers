@@ -636,7 +636,7 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
           </div>
           <div className="card-actions showcase-actions">
             <button type="button" className="link-button" onClick={() => props.onSaveImage(current.id)}>
-              Save
+              Download
             </button>
             <button type="button" className="link-button" onClick={() => props.onPrint(current.id)}>
               Print

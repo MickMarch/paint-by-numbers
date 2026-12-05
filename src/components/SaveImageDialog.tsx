@@ -74,7 +74,7 @@ export function SaveImageDialog({ name, puzzle, filled, onClose }: SaveImageDial
   };
 
   return (
-    <Dialog title="Save as image" onClose={onClose}>
+    <Dialog title="Save to device" onClose={onClose}>
       <p>
         {isFinished
           ? 'Your finished painting, ready for your photos.'
@@ -114,7 +114,7 @@ export function SaveImageDialog({ name, puzzle, filled, onClose }: SaveImageDial
         disabled={render.status !== 'ready'}
         onClick={handleSave}
       >
-        Save image
+        Save to device
       </button>
     </Dialog>
   );

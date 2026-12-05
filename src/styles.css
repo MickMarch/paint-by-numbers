@@ -1,4 +1,11 @@
-:root {
+/*
+ * Light colors. The 3D rooms and printable pages always stay light: they are scenes and paper,
+ * and their panels sit over bright walls.
+ */
+:root,
+.showcase,
+.print-kit {
+  color-scheme: light;
   --bg: #f6f6f8;
   --surface: #ffffff;
   --border: #dcdce2;
@@ -8,6 +15,48 @@
   --accent-text: #ffffff;
   --ring-track: #e2e2e8;
   --danger: #b42318;
+  --warn-bg: #fff8e6;
+  --warn-border: #e0b44c;
+  --backdrop: #ececf0;
+  color: var(--text);
+}
+
+/* Dark colors follow the device unless a theme is picked in Settings. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #121216;
+  --surface: #1e1e25;
+  --border: #383842;
+  --text: #ececf1;
+  --muted: #a3a3ae;
+  --accent: #8b84ff;
+  --accent-text: #ffffff;
+  --ring-track: #2e2e37;
+  --danger: #f97066;
+  --warn-bg: #3a2f12;
+  --warn-border: #8a6a1f;
+  --backdrop: #0d0d11;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #121216;
+    --surface: #1e1e25;
+    --border: #383842;
+    --text: #ececf1;
+    --muted: #a3a3ae;
+    --accent: #8b84ff;
+    --accent-text: #ffffff;
+    --ring-track: #2e2e37;
+    --danger: #f97066;
+    --warn-bg: #3a2f12;
+    --warn-border: #8a6a1f;
+    --backdrop: #0d0d11;
+  }
+}
+
+:root {
   --radius: 10px;
   --swatch-size: 44px;
   --channel-banner-height: 0px;
@@ -179,6 +228,7 @@ body,
 
 .puzzle-view canvas {
   display: block;
+  background: var(--backdrop);
   width: 100%;
   height: 100%;
 }
@@ -407,6 +457,20 @@ body,
 }
 
 /* Screens */
+
+.welcome-settings {
+  position: absolute;
+  top: calc(var(--channel-banner-height) + max(12px, var(--screen-safe-top)));
+  right: 12px;
+}
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
 
 .welcome {
   display: flex;
@@ -661,6 +725,7 @@ body,
 }
 
 .gallery-header h1 {
+  flex: 1;
   margin: 0 0 16px;
   font-size: 24px;
 }
@@ -939,8 +1004,8 @@ body,
 }
 
 .backup-bar.is-stale {
-  border-color: #e0b44c;
-  background: #fff8e6;
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
 }
 
 .backup-text {

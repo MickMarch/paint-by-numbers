@@ -7,6 +7,7 @@ const KEYS = {
   fastPlacement: `${PREFERENCE_PREFIX}fastPlacement`,
   kidMode: `${PREFERENCE_PREFIX}kidMode`,
   artGrid: `${PREFERENCE_PREFIX}artGrid`,
+  theme: `${PREFERENCE_PREFIX}theme`,
 } as const;
 
 const ENABLED = 1;
@@ -19,6 +20,22 @@ function readNumber(key: string): number | null {
     return Number.isFinite(value) ? value : null;
   } catch {
     return null;
+  }
+}
+
+function readString(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeString(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Preferences are optional; the app works without them.
   }
 }
 
@@ -42,4 +59,7 @@ export const preferences = {
   /** My art opens as a flat grid instead of the 3D room. */
   artGrid: () => readNumber(KEYS.artGrid) === ENABLED,
   setArtGrid: (enabled: boolean) => writeNumber(KEYS.artGrid, enabled ? ENABLED : DISABLED),
+  /** Raw stored theme choice; see theme.ts for the allowed values. */
+  theme: () => readString(KEYS.theme),
+  setTheme: (theme: string) => writeString(KEYS.theme, theme),
 };

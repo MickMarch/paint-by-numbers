@@ -28,7 +28,6 @@ const NO_REGION = -1;
 
 const DEFAULT_BRUSH_HEX = '#4f46e5';
 
-const BACKDROP_COLOR = '#ececf0';
 const LABEL_COLOR = '#55555c';
 const LABEL_FONT_FAMILY = 'system-ui, sans-serif';
 /** Labels are hidden until their region is at least this large on screen. */
@@ -129,8 +128,8 @@ export function PuzzleView(props: Omit<BoardViewProps<PaintPuzzle>, 'handleRef' 
     if (!ctx) return;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = BACKDROP_COLOR;
-    ctx.fillRect(0, 0, viewWidth, viewHeight);
+    // The backdrop comes from the stylesheet, so it follows the light or dark theme.
+    ctx.clearRect(0, 0, viewWidth, viewHeight);
 
     const t = controller.transform;
     ctx.save();

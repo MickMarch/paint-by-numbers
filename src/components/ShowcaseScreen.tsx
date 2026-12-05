@@ -55,6 +55,8 @@ interface ShowcaseScreenProps {
   wallet: Wallet;
   onWalletChange(wallet: Wallet): void;
   onClose(): void;
+  /** Switches My art to the flat grid of every finished painting. */
+  onShowGrid(): void;
   onSaveImage(id: string): void;
   onPrint(id: string): void;
   onRemake(id: string, mode: RemakeMode): void;
@@ -510,6 +512,19 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
           <span className="coin-chip" aria-label={`${wallet.coins} coins`}>
             <CoinIcon /> {wallet.coins}
           </span>
+          <button
+            type="button"
+            className="button icon-button"
+            aria-label="All art as a grid"
+            onClick={props.onShowGrid}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="zoom-icon">
+              <rect x="4" y="4" width="7" height="7" rx="1" />
+              <rect x="13" y="4" width="7" height="7" rx="1" />
+              <rect x="4" y="13" width="7" height="7" rx="1" />
+              <rect x="13" y="13" width="7" height="7" rx="1" />
+            </svg>
+          </button>
           <button
             type="button"
             className="button icon-button"

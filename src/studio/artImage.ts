@@ -53,11 +53,32 @@ export function finishedArt(id: string): Promise<FinishedArt | null> {
   return art;
 }
 
+/** Small finished pictures for the art grid, drawn fully painted so a stale gallery thumbnail never shows. */
+const cardCache = new Map<string, Promise<string | null>>();
+
+export function finishedCard(id: string): Promise<string | null> {
+  let card = cardCache.get(id);
+  if (!card) {
+    card = loadProject(id)
+      .then(async (project) => {
+        if (!project) return null;
+        const blob = await canvasToBlob(renderPuzzleCanvas(project.data.puzzle, GALLERY_THUMBNAIL_SIDE));
+        return blob && URL.createObjectURL(blob);
+      })
+      .catch(() => null);
+    cardCache.set(id, card);
+  }
+  return card;
+}
+
 /** Drops a picture when its painting is deleted or replaced. */
 export function forgetArt(id: string): void {
   const art = artCache.get(id);
   artCache.delete(id);
   void art?.then((value) => value && URL.revokeObjectURL(value.url));
+  const card = cardCache.get(id);
+  cardCache.delete(id);
+  void card?.then((url) => url && URL.revokeObjectURL(url));
 }
 
 /** Repaints a pixel art board in a new color: saved data, gallery thumbnail and showcase picture. */

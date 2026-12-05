@@ -6,6 +6,7 @@ const KEYS = {
   installHintDismissedAt: `${PREFERENCE_PREFIX}installHintDismissedAt`,
   fastPlacement: `${PREFERENCE_PREFIX}fastPlacement`,
   kidMode: `${PREFERENCE_PREFIX}kidMode`,
+  artGrid: `${PREFERENCE_PREFIX}artGrid`,
 } as const;
 
 const ENABLED = 1;
@@ -38,4 +39,7 @@ export const preferences = {
   setFastPlacement: (enabled: boolean) => writeNumber(KEYS.fastPlacement, enabled ? ENABLED : DISABLED),
   kidMode: () => readNumber(KEYS.kidMode) === ENABLED,
   setKidMode: (enabled: boolean) => writeNumber(KEYS.kidMode, enabled ? ENABLED : DISABLED),
+  /** My art opens as a flat grid instead of the 3D room. */
+  artGrid: () => readNumber(KEYS.artGrid) === ENABLED,
+  setArtGrid: (enabled: boolean) => writeNumber(KEYS.artGrid, enabled ? ENABLED : DISABLED),
 };

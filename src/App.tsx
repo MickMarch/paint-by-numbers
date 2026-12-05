@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { DesignScreen } from './components/DesignScreen';
 import { GalleryScreen } from './components/GalleryScreen';
+import { ArtGridScreen } from './components/ArtGridScreen';
 import { PlayScreen } from './components/PlayScreen';
 import { PrintKitScreen } from './components/PrintKitScreen';
 import type { RemakeMode } from './components/RemakeDialog';
@@ -115,6 +116,7 @@ export default function App() {
   const [saveProject, setSaveProject] = useState<LoadedProject | null>(null);
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [showcaseOpen, setShowcaseOpen] = useState(false);
+  const [artGrid, setArtGrid] = useState(preferences.artGrid);
   const [arrivingId, setArrivingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fetchingDaily, setFetchingDaily] = useState(false);
@@ -339,6 +341,28 @@ export default function App() {
     />
   );
 
+  const showArtGrid = (enabled: boolean) => {
+    preferences.setArtGrid(enabled);
+    setArtGrid(enabled);
+  };
+
+  const closeMyArt = () => {
+    setShowcaseOpen(false);
+    setArrivingId(null);
+  };
+
+  if (showcaseOpen && wallet && artGrid && !arrivingId) {
+    return (
+      <ArtGridScreen
+        finished={(projects ?? []).filter(isFinished)}
+        finishedAt={wallet.finishedAt}
+        onOpen={(id) => void handleOpen(id)}
+        onShowRoom={() => showArtGrid(false)}
+        onClose={closeMyArt}
+      />
+    );
+  }
+
   if (showcaseOpen && wallet) {
     return (
       <>
@@ -346,9 +370,10 @@ export default function App() {
           finished={(projects ?? []).filter(isFinished)}
           wallet={wallet}
           onWalletChange={setWallet}
-          onClose={() => {
-            setShowcaseOpen(false);
+          onClose={closeMyArt}
+          onShowGrid={() => {
             setArrivingId(null);
+            showArtGrid(true);
           }}
           onRename={(id, name) => void handleRename(id, name)}
           arrivingId={arrivingId}

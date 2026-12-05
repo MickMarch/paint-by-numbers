@@ -3,7 +3,8 @@ import { IS_DEV_CHANNEL } from '../channel';
 import type { DailyPreview } from '../engine/dailyPhoto';
 import { DailyPhotoCards } from './DailyPhotoCards';
 import { BACKUP_ACCEPT } from '../storage/backup';
-import { loadShowcaseSnapshot, loadThumbnail, type ProjectMeta } from '../storage/projects';
+import { loadShowcaseSnapshot, type ProjectMeta } from '../storage/projects';
+import { useThumbnailUrls } from '../hooks/useThumbnailUrls';
 import { isFinished } from '../storage/studio';
 import { CoinIcon } from './CoinIcon';
 import { isIos, isStandalone } from '../pwa/useInstallPrompt';
@@ -36,32 +37,6 @@ interface GalleryScreenProps {
   /** Null once every room is open. */
   nextRoom: RoomProgress | null;
   onOpenShowcase(): void;
-}
-
-function useThumbnailUrls(projects: ProjectMeta[] | null): Record<string, string> {
-  const [urls, setUrls] = useState<Record<string, string>>({});
-  useEffect(() => {
-    if (!projects) return;
-    let cancelled = false;
-    const created: string[] = [];
-    void Promise.all(
-      projects.map(async (project) => {
-        const blob = await loadThumbnail(project.id);
-        if (!blob || cancelled) return null;
-        const url = URL.createObjectURL(blob);
-        created.push(url);
-        return [project.id, url] as const;
-      }),
-    ).then((entries) => {
-      if (cancelled) return;
-      setUrls(Object.fromEntries(entries.filter((entry) => entry !== null)));
-    });
-    return () => {
-      cancelled = true;
-      created.forEach((url) => URL.revokeObjectURL(url));
-    };
-  }, [projects]);
-  return urls;
 }
 
 function useSnapshotUrl(artId: string | undefined): string | null {

@@ -1951,6 +1951,20 @@ body,
   color: var(--coin-ink);
 }
 
+.art-card {
+  gap: 6px;
+  padding: 0 0 8px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.art-grid .gallery-header h1 {
+  flex: 1;
+  margin: 0;
+}
+
 .showcase-card {
   gap: 6px;
   padding: 0 0 8px;

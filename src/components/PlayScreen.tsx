@@ -3,6 +3,7 @@ import type { BoardColorId } from '../engine/boards';
 import { materialInfo } from '../engine/materials';
 import type { Puzzle } from '../engine/pipeline';
 import { COUNTDOWN_START, advanceCountdown } from '../engine/countdown';
+import { IS_DEV_CHANNEL } from '../channel';
 import { useAutosave } from '../hooks/useAutosave';
 import { useLongPress } from '../hooks/useLongPress';
 import { usePieceDrag } from '../hooks/usePieceDrag';
@@ -184,6 +185,21 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
     }
   };
 
+  /** Dev builds only: paints everything but one area, then points at it, so the finish can be tested quickly. */
+  const devFillAlmost = () => {
+    const progress = progressRef.current;
+    const unfilled = Array.from({ length: puzzle.regionCount }, (_, r) => r).filter((r) => !progress.filled[r]);
+    const last = unfilled.pop();
+    if (last === undefined) return;
+    const nextFilled = progress.filled.slice();
+    for (const r of unfilled) nextFilled[r] = 1;
+    const nextOrder = new Int32Array(progress.fillOrder.length + unfilled.length);
+    nextOrder.set(progress.fillOrder);
+    nextOrder.set(unfilled, progress.fillOrder.length);
+    setProgress({ ...progress, filled: nextFilled, fillOrder: nextOrder, selectedColor: puzzle.regionColor[last] });
+    setHintRequest((count) => count + 1);
+  };
+
   const handleSelect = (color: number) => {
     setProgress({ ...progressRef.current, selectedColor: color });
     if (!kidMode) return;
@@ -240,6 +256,11 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
               {...hintPress.handlers}
             >
               {kidMode ? <KidIcon /> : <HintIcon />}
+            </button>
+          )}
+          {IS_DEV_CHANNEL && !isComplete && remaining > 1 && (
+            <button type="button" className="button" title="Dev build: paint all but one area" onClick={devFillAlmost}>
+              Fill
             </button>
           )}
           {isComplete && (

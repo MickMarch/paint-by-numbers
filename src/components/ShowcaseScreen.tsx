@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type RefObject } from 'react';
-import { roomInfo, roomLook, type RoomId } from '../studio/catalog';
+import { roomInfo, roomLook, shopItem, type RoomId, type SlotId } from '../studio/catalog';
 import { changeBoardColor, finishedArt } from '../studio/artImage';
 import type { ArtInfo, Decor, ShowcaseScene, ZoomLevel } from '../studio/scene3d';
 import { loadProject, saveShowcaseSnapshot, type ProjectMeta } from '../storage/projects';
-import { enterRoom, isNewRoom, unlockedRooms, type Wallet } from '../storage/studio';
+import { buyItem, enterRoom, isNewRoom, missingUpgrade, unlockedRooms, type Wallet } from '../storage/studio';
 import { swatch } from '../studio/swatches';
 import type { BoardColorId } from '../engine/boards';
 import { materialInfo, type GridMaterial } from '../engine/materials';
@@ -11,7 +11,7 @@ import { BoardColorDialog } from './BoardColorPicker';
 import { CoinIcon } from './CoinIcon';
 import { RemakeDialog, type RemakeMode } from './RemakeDialog';
 import { RenameDialog } from './RenameDialog';
-import { ShopDialog } from './ShopDialog';
+import { PriceButton, ShopDialog } from './ShopDialog';
 import { ShowcaseOptionsDialog } from './ShowcaseOptionsDialog';
 
 /** A slow drag farther than this share of the stage width still swipes to the next picture. */
@@ -151,6 +151,9 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
   );
   const [zoom, setZoom] = useState<ZoomLevel>('medium');
   const [dialog, setDialog] = useState<'shop' | 'options' | 'remake' | 'rename' | 'board' | null>(null);
+  /** A shop item shown in the room before it is bought. */
+  const [preview, setPreview] = useState<string | null>(null);
+  const [shopTab, setShopTab] = useState<SlotId | undefined>(undefined);
   const [revisions, setRevisions] = useState<Record<string, number>>({});
   const [pickerOpen, setPickerOpen] = useState(false);
   const [controlsHidden, setControlsHidden] = useState(false);
@@ -170,11 +173,16 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
   const safeIndex = Math.min(index, Math.max(0, finished.length - 1));
   const current = finished[safeIndex];
 
-  const decorKey = JSON.stringify([wallet.room, wallet.equipped[wallet.room], wallet.crooked[wallet.room]]);
+  const previewItem = preview ? shopItem(preview) : undefined;
+  const equipped =
+    previewItem?.room === wallet.room
+      ? { ...wallet.equipped[wallet.room], [previewItem.slot]: previewItem.id }
+      : wallet.equipped[wallet.room];
+  const decorKey = JSON.stringify([wallet.room, equipped, wallet.crooked[wallet.room]]);
   const decor = useMemo<Decor>(
     () => ({
       room: wallet.room,
-      look: roomLook(wallet.room, wallet.equipped[wallet.room]),
+      look: roomLook(wallet.room, equipped),
       crooked: room.canHangCrooked && Boolean(wallet.crooked[wallet.room]),
     }),
     // The key captures everything the decoration depends on, so coin changes do not rebuild the room.
@@ -256,7 +264,8 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
   }, [ready, scene]);
 
   // The gallery card shows the newest painting as it hangs in this room.
-  const latestShown = ready && !curtainWaiting && zoom === 'medium' && safeIndex === 0 && current;
+  // A preview is not the player's room, so it never becomes the card.
+  const latestShown = ready && !curtainWaiting && !preview && zoom === 'medium' && safeIndex === 0 && current;
   useEffect(() => {
     if (!latestShown || !scene) return;
     const artId = latestShown.id;
@@ -295,7 +304,29 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
   const hasNewRoom = rooms.some((id) => isNewRoom(wallet, id));
   const pickRoom = async (id: RoomId) => {
     setPickerOpen(false);
+    setPreview(null);
     if (id !== wallet.room) props.onWalletChange(await enterRoom(wallet, id));
+  };
+
+  const startPreview = (itemId: string) => {
+    setShopTab(shopItem(itemId)?.slot);
+    setDialog(null);
+    setPreview(itemId);
+  };
+
+  const endPreview = () => {
+    setPreview(null);
+    setDialog('shop');
+  };
+
+  const previewNeeds = previewItem ? missingUpgrade(wallet, previewItem.id) : null;
+  const previewShort = previewItem ? Math.max(0, previewItem.price - wallet.coins) : 0;
+
+  const buyPreview = async (itemId: string) => {
+    const next = await buyItem(wallet, itemId);
+    if (!next) return;
+    props.onWalletChange(next);
+    endPreview();
   };
 
   const go = (direction: Direction) => {
@@ -491,7 +522,7 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
               <circle cx="10" cy="17" r="2" />
             </svg>
           </button>
-          <button type="button" className="button primary" onClick={() => setDialog('shop')}>
+          <button type="button" className="button primary" onClick={endPreview}>
             Shop
           </button>
         </div>
@@ -531,7 +562,31 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
         </div>
       )}
 
-      {current && (
+      {previewItem && (
+        <div className="preview-bar" role="region" aria-label="Preview">
+          <p>
+            Previewing <strong>{previewItem.label}</strong>
+          </p>
+          {previewNeeds ? (
+            <p className="preview-note">Upgrade to {shopItem(previewNeeds)?.label} first.</p>
+          ) : (
+            previewShort > 0 && <p className="preview-note">{previewShort} more coins to buy it.</p>
+          )}
+          <div className="preview-actions">
+            <button type="button" className="button" onClick={endPreview}>
+              Back to shop
+            </button>
+            <PriceButton
+              price={previewItem.price}
+              label={previewItem.label}
+              affordable={!previewNeeds && previewShort === 0}
+              onBuy={() => void buyPreview(previewItem.id)}
+            />
+          </div>
+        </div>
+      )}
+
+      {current && !previewItem && (
         <footer className={`showcase-footer${controlsHidden ? ' is-hidden' : ''}`} aria-hidden={controlsHidden}>
           <div className="showcase-nav">
             <button
@@ -591,7 +646,13 @@ export function ShowcaseScreen(props: ShowcaseScreenProps) {
         <p>Hanging your art...</p>
       </div>
       {dialog === 'shop' && (
-        <ShopDialog wallet={wallet} onWalletChange={props.onWalletChange} onClose={() => setDialog(null)} />
+        <ShopDialog
+          wallet={wallet}
+          initialTab={shopTab}
+          onWalletChange={props.onWalletChange}
+          onPreview={startPreview}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === 'options' && (
         <ShowcaseOptionsDialog wallet={wallet} onWalletChange={props.onWalletChange} onClose={() => setDialog(null)} />

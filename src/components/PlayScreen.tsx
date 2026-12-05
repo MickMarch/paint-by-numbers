@@ -16,6 +16,7 @@ import type { LoadedProject, ProjectProgress } from '../storage/projects';
 import type { BoardHandle } from './boardViewProps';
 import { Confetti, CONFETTI_LIFETIME_MS } from './Confetti';
 import { FinishOverlay } from './FinishOverlay';
+import type { FinishReward } from '../storage/studio';
 import { HintIcon } from './HintIcon';
 import { KidIcon } from './KidIcon';
 import { BoardColorDialog } from './BoardColorPicker';
@@ -43,6 +44,7 @@ interface ColorBurst {
 
 interface PlayScreenProps {
   project: LoadedProject;
+  reward: FinishReward | null;
   onExit(): void;
   onHang(id: string): void;
 }
@@ -64,7 +66,7 @@ function nextIncompleteColor(puzzle: Puzzle, filled: Uint8Array, from: number): 
   return null;
 }
 
-export function PlayScreen({ project, onExit, onHang }: PlayScreenProps) {
+export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps) {
   const savedPuzzle = project.data.puzzle;
   const [boardColor, setBoardColor] = useState(savedPuzzle.kind === 'beads' ? savedPuzzle.boardColor : undefined);
   const puzzle = useMemo<Puzzle>(
@@ -309,6 +311,7 @@ export function PlayScreen({ project, onExit, onHang }: PlayScreenProps) {
           <FinishOverlay
             puzzle={puzzle}
             name={name}
+            reward={reward}
             onRename={rename}
             onAdmire={() => setShowFinish(false)}
             onSaveImage={() => setShowSave(true)}

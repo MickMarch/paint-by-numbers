@@ -10,6 +10,8 @@ import { isIos, isStandalone } from '../pwa/useInstallPrompt';
 import { InstallBanner } from './InstallBanner';
 import { RemakeDialog, type RemakeMode } from './RemakeDialog';
 import { SafetyPanel } from './SafetyPanel';
+import { NextRoomBar } from './NextRoomBar';
+import type { RoomProgress } from '../storage/studio';
 
 const IMAGE_ACCEPT = 'image/*';
 const DELETE_CONFIRM = (name: string) => `Delete "${name}"? This cannot be undone.`;
@@ -31,6 +33,8 @@ interface GalleryScreenProps {
   onBackup(): void;
   onRestore(file: File): void;
   coins: number;
+  /** Null once every room is open. */
+  nextRoom: RoomProgress | null;
   onOpenShowcase(): void;
 }
 
@@ -188,6 +192,7 @@ export function GalleryScreen(props: GalleryScreenProps) {
               ? 'Finish a painting to hang it here'
               : `${finished.length} finished ${finished.length === 1 ? 'painting' : 'paintings'}`}
           </span>
+          {props.nextRoom && finished.length > 0 && <NextRoomBar progress={props.nextRoom} />}
         </button>
         {inProgress.map((project) => (
           <article key={project.id} className="gallery-card">

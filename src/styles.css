@@ -752,6 +752,16 @@ body,
   color: var(--muted);
 }
 
+.next-room {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.next-room .card-status {
+  font-size: 11px;
+}
+
 .card-actions {
   display: flex;
   justify-content: space-between;
@@ -1924,6 +1934,16 @@ body,
   margin: 0;
 }
 
+.finish-reward {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.finish-reward p {
+  margin: 0;
+}
+
 .finish-coins {
   display: inline-flex;
   align-items: center;
@@ -2023,6 +2043,46 @@ body,
 .shop-state {
   font-size: 13px;
   color: var(--muted);
+}
+
+.shop-item-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.shop-preview {
+  font-size: 13px;
+}
+
+.preview-bar {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  gap: 8px;
+  margin: 0 16px;
+  margin-bottom: max(16px, env(safe-area-inset-bottom));
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: rgb(255 255 255 / 0.94);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
+  text-align: center;
+}
+
+.preview-bar p {
+  margin: 0;
+}
+
+.preview-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.preview-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
 }
 
 .shop-sample {

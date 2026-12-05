@@ -1,3 +1,6 @@
+import { DEFAULT_PUZZLE_KIND, type PuzzleKind } from '../engine/config';
+import type { Puzzle } from '../engine/pipeline';
+
 /**
  * Everything the showcase rooms can be decorated with, bought only with coins earned by finishing
  * paintings. There is no real money anywhere in the app. Rooms open as more paintings are finished,
@@ -39,19 +42,16 @@ export interface RoomInfo {
   canHangCrooked: boolean;
 }
 
-/** Coins for a finished painting, by how many colors it has. More colors take longer to paint. */
-const DIFFICULTY_COINS = [
-  { maxColors: 14, coins: 15, label: 'Easy' },
-  { maxColors: 20, coins: 25, label: 'Medium' },
-  { maxColors: 26, coins: 40, label: 'Hard' },
-  { maxColors: Infinity, coins: 60, label: 'Expert' },
-] as const;
+/** One coin per this many painted areas or placed grid cells. Grid cells are quick to drag in, so they pay less each. */
+const UNITS_PER_COIN: Record<PuzzleKind, number> = { paint: 1.5, beads: 10 };
+/** Even a tiny picture is worth something. */
+const MIN_PAINTING_COINS = 10;
 
-export function coinsForColors(colorCount: number): number {
-  return (DIFFICULTY_COINS.find((level) => colorCount <= level.maxColors) ?? DIFFICULTY_COINS[0]).coins;
+/** Coins for a finished painting: more areas or cells take longer, so they pay more. */
+export function coinsForPuzzle(puzzle: Pick<Puzzle, 'kind' | 'regionCount'>): number {
+  const perCoin = UNITS_PER_COIN[puzzle.kind ?? DEFAULT_PUZZLE_KIND];
+  return Math.max(MIN_PAINTING_COINS, Math.floor(puzzle.regionCount / perCoin));
 }
-
-export const DIFFICULTY_REWARDS = DIFFICULTY_COINS.map(({ label, coins }) => ({ label, coins }));
 
 const PAPER_SLOT: SlotInfo = { id: 'surface', label: 'Paper', upgrades: false };
 
@@ -74,7 +74,7 @@ export const ROOMS: readonly RoomInfo[] = [
     id: 'corkboard',
     label: 'Cork board',
     description: 'Pin it up with the rest.',
-    unlockAt: 20,
+    unlockAt: 8,
     slots: [
       { id: 'base', label: 'Board', upgrades: true },
       { id: 'holder', label: 'Pins', upgrades: false },
@@ -88,7 +88,7 @@ export const ROOMS: readonly RoomInfo[] = [
     id: 'gallery',
     label: 'Gallery',
     description: 'Frames, canvas and a nameplate.',
-    unlockAt: 50,
+    unlockAt: 20,
     slots: [
       { id: 'base', label: 'Walls', upgrades: true },
       { id: 'frame', label: 'Frames', upgrades: false },
@@ -103,7 +103,7 @@ export const ROOMS: readonly RoomInfo[] = [
     id: 'museum',
     label: 'Museum',
     description: 'For true masterpieces.',
-    unlockAt: 100,
+    unlockAt: 40,
     slots: [
       { id: 'base', label: 'Hall', upgrades: true },
       { id: 'rope', label: 'Rope', upgrades: true },
@@ -133,105 +133,105 @@ const SPECS: Record<RoomId, Partial<Record<SlotId, ItemSpec[]>>> = {
   kitchen: {
     base: [
       ['old', 'Old fridge', 'It still keeps things cold.', 0],
-      ['white', 'White fridge', 'Clean and glossy, new cabinets too.', 15],
-      ['retro', 'Retro fridge', 'Rounded mint with chrome handles.', 35],
-      ['steel', 'Steel fridge', 'Brushed steel in a modern kitchen.', 60],
+      ['white', 'White fridge', 'Clean and glossy, new cabinets too.', 75],
+      ['retro', 'Retro fridge', 'Rounded mint with chrome handles.', 175],
+      ['steel', 'Steel fridge', 'Brushed steel in a modern kitchen.', 300],
     ],
     holder: [
       ['button', 'Button magnet', 'A trusty red magnet.', 0],
-      ['clear-tape', 'Clear tape', 'Two strips on the corners.', 4],
-      ['washi', 'Washi tape', 'Striped paper tape.', 8],
-      ['heart', 'Heart magnet', 'A shiny red heart.', 15],
-      ['star', 'Gold star magnet', 'For the best work.', 25],
+      ['clear-tape', 'Clear tape', 'Two strips on the corners.', 20],
+      ['washi', 'Washi tape', 'Striped paper tape.', 40],
+      ['heart', 'Heart magnet', 'A shiny red heart.', 75],
+      ['star', 'Gold star magnet', 'For the best work.', 125],
     ],
-    surface: papers([8, 15, 25]),
+    surface: papers([40, 75, 125]),
     light: [
       ['kitchen', 'Kitchen light', 'Bright and homey.', 0],
-      ['night', 'Night light', 'Late night snack lighting.', 10],
+      ['night', 'Night light', 'Late night snack lighting.', 50],
     ],
   },
   corkboard: {
     base: [
       ['basic', 'Basic board', 'Plain cork with a metal edge.', 0],
-      ['pine', 'Pine frame', 'A light wood border.', 20],
-      ['oak', 'Oak frame', 'A wide dark oak border.', 45],
-      ['grand', 'Grand board', 'Big, with brass corners.', 75],
+      ['pine', 'Pine frame', 'A light wood border.', 100],
+      ['oak', 'Oak frame', 'A wide dark oak border.', 225],
+      ['grand', 'Grand board', 'Big, with brass corners.', 375],
     ],
     holder: [
       ['pushpin', 'Push pin', 'One pin in the middle.', 0],
-      ['map', 'Map pins', 'Round heads in two corners.', 6],
-      ['brass', 'Brass tacks', 'Four shiny corners.', 12],
-      ['pearl', 'Pearl pins', 'Fancy pearl heads.', 30],
+      ['map', 'Map pins', 'Round heads in two corners.', 30],
+      ['brass', 'Brass tacks', 'Four shiny corners.', 60],
+      ['pearl', 'Pearl pins', 'Fancy pearl heads.', 150],
     ],
-    surface: papers([10, 18, 30]),
+    surface: papers([50, 90, 150]),
     light: [
       ['room', 'Room light', 'Plain and simple.', 0],
-      ['desk', 'Desk lamp', 'A warm lamp from below.', 12],
-      ['fairy', 'Fairy lights', 'A string of tiny bulbs.', 24],
-      ['night', 'Moonlight', 'Cool light through a window.', 14],
+      ['desk', 'Desk lamp', 'A warm lamp from below.', 60],
+      ['fairy', 'Fairy lights', 'A string of tiny bulbs.', 120],
+      ['night', 'Moonlight', 'Cool light through a window.', 70],
     ],
   },
   gallery: {
     base: [
       ['plain', 'Plain wall', 'A blank wall and a concrete floor.', 0],
-      ['painted', 'Painted wall', 'Warm paint and a wood floor.', 30],
-      ['whitecube', 'White gallery', 'Bright white with track lights.', 60],
-      ['loft', 'Brick loft', 'Exposed brick and dark wood.', 100],
+      ['painted', 'Painted wall', 'Warm paint and a wood floor.', 150],
+      ['whitecube', 'White gallery', 'Bright white with track lights.', 300],
+      ['loft', 'Brick loft', 'Exposed brick and dark wood.', 500],
     ],
     frame: [
       ['thin-black', 'Thin black frame', 'Simple and neat.', 0],
-      ['pine', 'Pine frame', 'Light wood.', 20],
-      ['oak', 'Oak frame', 'Wide warm wood.', 35],
-      ['float', 'Float frame', 'The art floats inside.', 55],
+      ['pine', 'Pine frame', 'Light wood.', 100],
+      ['oak', 'Oak frame', 'Wide warm wood.', 175],
+      ['float', 'Float frame', 'The art floats inside.', 275],
     ],
     surface: [
       ['print', 'Paper print', 'Behind a mat.', 0],
-      ['thin-canvas', 'Thin canvas', 'Stretched canvas, white edges.', 25],
-      ['wrap', 'Gallery wrap', 'Deep canvas, the art wraps around.', 50],
+      ['thin-canvas', 'Thin canvas', 'Stretched canvas, white edges.', 125],
+      ['wrap', 'Gallery wrap', 'Deep canvas, the art wraps around.', 250],
     ],
     light: [
       ['daylight', 'Daylight', 'Soft and even.', 0],
-      ['spotlight', 'Spotlight', 'A warm pool of light.', 30],
-      ['sunset', 'Sunset', 'Golden light from the side.', 45],
+      ['spotlight', 'Spotlight', 'A warm pool of light.', 150],
+      ['sunset', 'Sunset', 'Golden light from the side.', 225],
     ],
     plate: [
       ['label', 'Paper label', 'A printed card.', 0],
-      ['acrylic', 'Acrylic plate', 'Glossy black.', 20],
-      ['aluminum', 'Brushed aluminum', 'Engraved metal.', 40],
+      ['acrylic', 'Acrylic plate', 'Glossy black.', 100],
+      ['aluminum', 'Brushed aluminum', 'Engraved metal.', 200],
     ],
   },
   museum: {
     base: [
       ['plain', 'Plain hall', 'It is a start.', 0],
-      ['panelled', 'Panelled hall', 'Red walls and white mouldings.', 70],
-      ['marble', 'Marble hall', 'Carved panels and a marble floor.', 130],
-      ['gilded', 'Gilded hall', 'Gold carvings everywhere.', 210],
+      ['panelled', 'Panelled hall', 'Red walls and white mouldings.', 350],
+      ['marble', 'Marble hall', 'Carved panels and a marble floor.', 650],
+      ['gilded', 'Gilded hall', 'Gold carvings everywhere.', 1050],
     ],
     rope: [
       ['plain', 'Plain rope', 'Keeps people back.', 0],
-      ['velvet', 'Velvet rope', 'Red velvet and brass posts.', 50],
-      ['royal', 'Royal rope', 'Thick crimson and gold posts.', 90],
+      ['velvet', 'Velvet rope', 'Red velvet and brass posts.', 250],
+      ['royal', 'Royal rope', 'Thick crimson and gold posts.', 450],
     ],
     frame: [
       ['walnut', 'Walnut frame', 'Dark and dignified.', 0],
-      ['gilt', 'Gilt frame', 'Classic gold.', 60],
-      ['ornate', 'Ornate frame', 'Carved gold layers.', 110],
-      ['baroque', 'Baroque frame', 'Deep, heavy, magnificent.', 170],
+      ['gilt', 'Gilt frame', 'Classic gold.', 300],
+      ['ornate', 'Ornate frame', 'Carved gold layers.', 550],
+      ['baroque', 'Baroque frame', 'Deep, heavy, magnificent.', 850],
     ],
     surface: [
       ['fine', 'Fine canvas', 'Tight weave, white edges.', 0],
-      ['linen', 'Linen', 'Natural linen sides.', 55],
-      ['deep', 'Deep varnished', 'Thick, with a soft gloss.', 95],
+      ['linen', 'Linen', 'Natural linen sides.', 275],
+      ['deep', 'Deep varnished', 'Thick, with a soft gloss.', 475],
     ],
     light: [
       ['daytime', 'Daytime', 'Light from high windows.', 0],
-      ['spotlight', 'Spotlight', 'One focused beam.', 50],
-      ['double', 'Double spotlight', 'Two beams cross the art.', 85],
+      ['spotlight', 'Spotlight', 'One focused beam.', 250],
+      ['double', 'Double spotlight', 'Two beams cross the art.', 425],
     ],
     plate: [
       ['brass', 'Brass plate', 'Polished brass.', 0],
-      ['bronze', 'Engraved bronze', 'Deep engraved letters.', 45],
-      ['goldleaf', 'Gold leaf plate', 'Gilded with a carved border.', 90],
+      ['bronze', 'Engraved bronze', 'Deep engraved letters.', 225],
+      ['goldleaf', 'Gold leaf plate', 'Gilded with a carved border.', 450],
     ],
   },
 };

@@ -1,14 +1,16 @@
 import {
   ROOMS,
   STARTING_ROOM,
-  coinsForColors,
+  coinsForPuzzle,
   defaultEquipped,
   roomInfo,
   shopItem,
   slotItems,
   type Equipped,
   type RoomId,
+  type RoomInfo,
 } from '../studio/catalog';
+import type { Puzzle } from '../engine/pipeline';
 import { IS_DEV_CHANNEL } from '../channel';
 import { STORES, dbGet, dbPut } from './db';
 import { loadProject, type ProjectMeta } from './projects';
@@ -19,12 +21,24 @@ const WALLET_VERSION = 2;
 const COMPLETE_PERCENT = 100;
 /** Share of a painting's coins paid for repainting it: full with new settings, half for the same ones. */
 const REPAINT_SHARE = { changed: 1, same: 0.5 };
+/** Version 2 pays by areas painted, with prices five times higher; older coins are scaled to match. */
+const ECONOMY_VERSION = 2;
+const LEGACY_COIN_SCALE = 5;
+/** A bonus every this many finished paintings, counting repaints. */
+const MILESTONE = { every: 10, coins: 250 };
+/** Paid once a day, for the first painting finished that day. */
+const DAILY_BONUS_COINS = 50;
+const DAY_PAD = 2;
 
 /** Coins, bought decorations and showcase options. One record per device. */
 export interface Wallet {
   id: typeof WALLET_ID;
   version: typeof WALLET_VERSION;
   coins: number;
+  /** Which coin economy the balance is counted in. */
+  economy: number;
+  /** Local day (YYYY-MM-DD) the daily bonus was last paid. */
+  bonusDay: string | null;
   /** Paintings that already paid out (or were finished before coins), so each pays at most once. */
   rewarded: string[];
   /** When each painting was last finished, for the signature. Kept after a painting is deleted. */
@@ -53,6 +67,8 @@ function emptyWallet(): Wallet {
     id: WALLET_ID,
     version: WALLET_VERSION,
     coins: 0,
+    economy: ECONOMY_VERSION,
+    bonusDay: null,
     rewarded: [],
     finishedAt: {},
     completedTotal: 0,
@@ -93,13 +109,60 @@ export async function loadWallet(): Promise<Wallet> {
   const repainting: Record<string, number> = Array.isArray(stored.repainting)
     ? Object.fromEntries((stored.repainting as string[]).map((id) => [id, REPAINT_SHARE.changed]))
     : { ...stored.repainting };
-  const wallet = { ...base, ...stored, equipped, completedTotal, repainting } as Wallet;
+  const coins = currentCoins(stored);
+  const wallet = {
+    ...base,
+    ...stored,
+    coins,
+    economy: ECONOMY_VERSION,
+    equipped,
+    completedTotal,
+    repainting,
+  } as Wallet;
   return roomUnlocked(wallet, wallet.room) ? wallet : { ...wallet, room: STARTING_ROOM };
+}
+
+/** Coins from a wallet saved under an older economy, in today's values. */
+function currentCoins(stored: Partial<Wallet>): number {
+  const coins = stored.coins ?? 0;
+  return (stored.economy ?? 1) < ECONOMY_VERSION ? coins * LEGACY_COIN_SCALE : coins;
+}
+
+function localDay(date: Date): string {
+  const pad = (value: number) => String(value).padStart(DAY_PAD, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 async function paintingCoins(id: string): Promise<number> {
   const project = await loadProject(id).catch(() => null);
-  return project ? coinsForColors(project.data.puzzle.colorCount) : 0;
+  return project ? coinsForPuzzle(project.data.puzzle) : 0;
+}
+
+export interface Bonuses {
+  milestone: number;
+  daily: number;
+}
+
+/** Bonuses for finishing this many more paintings today. */
+function bonusesFor(wallet: Wallet, completions: number, today: string): Bonuses {
+  if (completions === 0) return { milestone: 0, daily: 0 };
+  const before = finishedCount(wallet);
+  const milestones = Math.floor((before + completions) / MILESTONE.every) - Math.floor(before / MILESTONE.every);
+  return {
+    milestone: milestones * MILESTONE.coins,
+    daily: wallet.bonusDay === today ? 0 : DAILY_BONUS_COINS,
+  };
+}
+
+export interface FinishReward extends Bonuses {
+  painting: number;
+}
+
+/** What finishing this painting is about to pay, shown before the wallet records it. */
+export function upcomingReward(wallet: Wallet, id: string, puzzle: Pick<Puzzle, 'kind' | 'regionCount'>): FinishReward {
+  const share = id in wallet.repainting ? wallet.repainting[id] : wallet.rewarded.includes(id) ? 0 : 1;
+  if (share === 0) return { painting: 0, milestone: 0, daily: 0 };
+  return { painting: Math.floor(coinsForPuzzle(puzzle) * share), ...bonusesFor(wallet, 1, localDay(new Date())) };
 }
 
 /**
@@ -114,11 +177,16 @@ export async function rewardFinished(projects: ProjectMeta[]): Promise<{ wallet:
   const repainted = finishedNow.filter((project) => project.id in wallet.repainting);
   if (fresh.length === 0 && repainted.length === 0 && wallet.baselineDone) return { wallet, earned: 0 };
   let earned = 0;
+  const today = localDay(new Date());
+  let bonusDay = wallet.bonusDay;
   if (wallet.baselineDone) {
     for (const project of fresh) earned += await paintingCoins(project.id);
     for (const project of repainted) {
       earned += Math.floor((await paintingCoins(project.id)) * wallet.repainting[project.id]);
     }
+    const bonuses = bonusesFor(wallet, fresh.length + repainted.length, today);
+    earned += bonuses.milestone + bonuses.daily;
+    if (bonuses.daily > 0) bonusDay = today;
   }
   const finishedAt = { ...wallet.finishedAt };
   for (const project of fresh) finishedAt[project.id] ??= project.updatedAt;
@@ -126,6 +194,7 @@ export async function rewardFinished(projects: ProjectMeta[]): Promise<{ wallet:
   const next: Wallet = {
     ...wallet,
     coins: wallet.coins + earned,
+    bonusDay,
     rewarded: [...wallet.rewarded, ...fresh.map((project) => project.id)],
     finishedAt,
     completedTotal: wallet.completedTotal + fresh.length + repainted.length,
@@ -148,6 +217,24 @@ export async function markRepainting(id: string, settingsChanged: boolean): Prom
   if (!wallet.rewarded.includes(id)) return wallet;
   const share = settingsChanged ? REPAINT_SHARE.changed : REPAINT_SHARE.same;
   return saveWallet({ ...wallet, repainting: { ...wallet.repainting, [id]: share } });
+}
+
+export interface RoomProgress {
+  room: RoomInfo;
+  /** Paintings still to finish. */
+  remaining: number;
+  /** 0 to 1, from the last room opened to this one. */
+  share: number;
+}
+
+/** The next room to open, ignoring the dev unlock, or null once every room is open. */
+export function nextRoomProgress(wallet: Wallet): RoomProgress | null {
+  const count = finishedCount(wallet);
+  const index = ROOMS.findIndex((room) => room.unlockAt > count);
+  if (index < 0) return null;
+  const room = ROOMS[index];
+  const from = index > 0 ? ROOMS[index - 1].unlockAt : 0;
+  return { room, remaining: room.unlockAt - count, share: (count - from) / (room.unlockAt - from) };
 }
 
 export function roomUnlocked(wallet: Wallet, room: RoomId): boolean {
@@ -233,7 +320,7 @@ export function mergeWallets(local: Wallet, incoming: Partial<Wallet>): Wallet {
   const finishedAt = { ...incoming.finishedAt, ...local.finishedAt };
   return {
     ...local,
-    coins: Math.max(local.coins, incoming.coins ?? 0),
+    coins: Math.max(local.coins, currentCoins(incoming)),
     rewarded: [...new Set([...local.rewarded, ...(incoming.rewarded ?? [])])],
     finishedAt,
     completedTotal: Math.max(local.completedTotal, incoming.completedTotal ?? 0, Object.keys(finishedAt).length),

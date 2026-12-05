@@ -34,7 +34,16 @@ import {
   type LoadedProject,
   type ProjectMeta,
 } from './storage/projects';
-import { isFinished, loadWallet, markRepainting, rewardFinished, updateOptions, type Wallet } from './storage/studio';
+import {
+  isFinished,
+  loadWallet,
+  markRepainting,
+  nextRoomProgress,
+  rewardFinished,
+  upcomingReward,
+  updateOptions,
+  type Wallet,
+} from './storage/studio';
 import { ArtistNameDialog } from './components/ArtistNameDialog';
 import { forgetArt } from './studio/artImage';
 import { preloadShowcase } from './studio/preload';
@@ -296,6 +305,7 @@ export default function App() {
       <PlayScreen
         key={activeProject.meta.id}
         project={activeProject}
+        reward={wallet && upcomingReward(wallet, activeProject.meta.id, activeProject.data.puzzle)}
         onExit={returnToGallery}
         onHang={(id) => void hangFinished(id)}
       />
@@ -374,6 +384,7 @@ export default function App() {
         onRestore={handleRestore}
         onSaveImage={handleSaveImage}
         coins={wallet?.coins ?? 0}
+        nextRoom={wallet && nextRoomProgress(wallet)}
         onOpenShowcase={() => setShowcaseOpen(true)}
       />
       {wallet && !wallet.artistName && !nameAsked && (

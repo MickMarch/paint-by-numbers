@@ -3,7 +3,7 @@ import type { Puzzle } from '../engine/pipeline';
 import { materialInfo } from '../engine/materials';
 import { surpriseTheme } from '../engine/surprise';
 import { paletteHex } from '../render/colorUtils';
-import { coinsForColors } from '../studio/catalog';
+import type { FinishReward } from '../storage/studio';
 import { CoinIcon } from './CoinIcon';
 import { Confetti } from './Confetti';
 
@@ -13,6 +13,8 @@ const FINISH_CONFETTI_PER_COLOR = 3;
 interface FinishOverlayProps {
   puzzle: Puzzle;
   name: string;
+  /** Null when the coins are not known yet. */
+  reward: FinishReward | null;
   onAdmire(): void;
   onSaveImage(): void;
   onGallery(): void;
@@ -29,6 +31,7 @@ const TAP_GUARD_MS = 700;
 export function FinishOverlay({
   puzzle,
   name,
+  reward,
   onAdmire,
   onSaveImage,
   onGallery,
@@ -71,9 +74,25 @@ export function FinishOverlay({
             Your surprise theme was <strong>{theme.label}</strong>.
           </p>
         )}
-        <p className="finish-coins">
-          <CoinIcon /> +{coinsForColors(puzzle.colorCount)} coins, and it now hangs in My art.
-        </p>
+        {reward && reward.painting > 0 ? (
+          <div className="finish-reward">
+            <p className="finish-coins">
+              <CoinIcon /> +{reward.painting} coins, and it now hangs in My art.
+            </p>
+            {reward.milestone > 0 && (
+              <p className="finish-coins">
+                <CoinIcon /> +{reward.milestone} milestone bonus
+              </p>
+            )}
+            {reward.daily > 0 && (
+              <p className="finish-coins">
+                <CoinIcon /> +{reward.daily} first finish today
+              </p>
+            )}
+          </div>
+        ) : (
+          <p>It now hangs in My art.</p>
+        )}
         <label className="finish-name">
           <span>Give it a name?</span>
           <input

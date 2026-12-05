@@ -7,12 +7,14 @@ import {
   equipItem,
   grantCoins,
   missingUpgrade,
+  nextRoomProgress,
   ownsItem,
   setDevUnlockAll,
   type Wallet,
 } from '../storage/studio';
 import { swatch } from '../studio/swatches';
 import { CoinIcon } from './CoinIcon';
+import { NextRoomBar } from './NextRoomBar';
 import { Dialog } from './Dialog';
 
 /** Enough to try a good part of the shop on a test phone. */
@@ -20,11 +22,15 @@ const TEST_COINS = 500;
 
 interface ShopDialogProps {
   wallet: Wallet;
+  /** Section to open on, so coming back from a preview lands where the player was. */
+  initialTab?: SlotId;
   onWalletChange(wallet: Wallet): void;
+  /** Shows an item in the room before buying it. */
+  onPreview(itemId: string): void;
   onClose(): void;
 }
 
-function PriceButton({
+export function PriceButton({
   price,
   label,
   affordable,
@@ -49,9 +55,10 @@ function PriceButton({
 }
 
 /** The current room's shop, plus a tab for opening and visiting other rooms. */
-export function ShopDialog({ wallet, onWalletChange, onClose }: ShopDialogProps) {
+export function ShopDialog({ wallet, initialTab, onWalletChange, onPreview, onClose }: ShopDialogProps) {
   const room = roomInfo(wallet.room);
-  const [tab, setTab] = useState<SlotId>(room.slots[0].id);
+  const nextRoom = nextRoomProgress(wallet);
+  const [tab, setTab] = useState<SlotId>(initialTab ?? room.slots[0].id);
   const activeTab = room.slots.some((slot) => slot.id === tab) ? tab : room.slots[0].id;
 
   const apply = async (next: Promise<Wallet | null>) => {
@@ -78,12 +85,22 @@ export function ShopDialog({ wallet, onWalletChange, onClose }: ShopDialogProps)
               Use
             </button>
           ) : (
-            <PriceButton
-              price={item.price}
-              label={item.label}
-              affordable={!needs && wallet.coins >= item.price}
-              onBuy={() => void apply(buyItem(wallet, item.id))}
-            />
+            <span className="shop-item-actions">
+              <button
+                type="button"
+                className="button shop-preview"
+                aria-label={`Preview ${item.label}`}
+                onClick={() => onPreview(item.id)}
+              >
+                Preview
+              </button>
+              <PriceButton
+                price={item.price}
+                label={item.label}
+                affordable={!needs && wallet.coins >= item.price}
+                onBuy={() => void apply(buyItem(wallet, item.id))}
+              />
+            </span>
           )}
         </li>
       );
@@ -95,6 +112,7 @@ export function ShopDialog({ wallet, onWalletChange, onClose }: ShopDialogProps)
       <p className="shop-balance">
         <CoinIcon /> <strong>{wallet.coins}</strong> coins. Finish paintings to earn more.
       </p>
+      {nextRoom && <NextRoomBar progress={nextRoom} />}
       {IS_DEV_CHANNEL && (
         <div className="shop-dev">
           <strong>Dev build testing</strong>

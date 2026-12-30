@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { DesignScreen } from './components/DesignScreen';
 import { GalleryScreen } from './components/GalleryScreen';
 import { ArtGridScreen } from './components/ArtGridScreen';
+import { MysteryDesignScreen } from './components/MysteryDesignScreen';
 import { PlayScreen } from './components/PlayScreen';
 import { PrintKitScreen } from './components/PrintKitScreen';
 import type { RemakeMode } from './components/RemakeDialog';
@@ -21,7 +22,7 @@ import {
 import { downloadDailyPhoto, type DailyPreview, type PhotoCredit } from './engine/dailyPhoto';
 import { loadSourceImage, type SourceImage } from './engine/image';
 import { randomSurpriseTheme, surprisePalette } from './engine/surprise';
-import type { Puzzle } from './engine/pipeline';
+import { isSecretPicture, type Puzzle } from './engine/pipeline';
 import { createBackup, downloadBlob, restoreBackup } from './storage/backup';
 import { preferences } from './storage/preferences';
 import {
@@ -68,6 +69,8 @@ interface Draft {
   credit?: PhotoCredit;
   /** Set when a remake should overwrite this painting instead of adding a new one. */
   replaceId?: string;
+  /** The picture is a surprise, so only its outlines are shown. */
+  mystery?: boolean;
 }
 
 /** Gives a surprise painting its random theme once, when it is saved, so the design preview never shows it. */
@@ -170,7 +173,7 @@ export default function App() {
     try {
       const daily = await downloadDailyPhoto(preview);
       startDraft(
-        { photo: daily.blob, name: daily.name, credit: daily.credit },
+        { photo: daily.blob, name: daily.name, credit: daily.credit, mystery: true },
         DEFAULT_SETTINGS,
         DEFAULT_WORKING_RESOLUTION,
       );
@@ -197,7 +200,9 @@ export default function App() {
     if (!project) return;
     const { photo, settings, resolution, credit } = project.data;
     const replaceId = mode === 'replace' ? id : undefined;
-    startDraft({ photo, name: project.meta.name, credit, replaceId }, settings, resolution);
+    // Once painted the picture is no longer a surprise, so a remake gets every option.
+    const mystery = project.data.puzzle.mystery && !isFinished(project.meta);
+    startDraft({ photo, name: project.meta.name, credit, replaceId, mystery }, settings, resolution);
   };
 
   const handleSaveImage = async (id: string) => {
@@ -221,8 +226,8 @@ export default function App() {
   const handleStart = async (puzzle: Puzzle) => {
     if (!draft) return;
     try {
-      const finalPuzzle = withSurpriseColors(puzzle, settings);
-      const { name, photo, credit, replaceId } = draft;
+      const { name, photo, credit, replaceId, mystery } = draft;
+      const finalPuzzle = { ...withSurpriseColors(puzzle, settings), mystery };
       if (replaceId) forgetArt(replaceId);
       const previous = replaceId ? await loadProject(replaceId) : null;
       const project = replaceId
@@ -297,6 +302,7 @@ export default function App() {
         name={printProject.meta.name}
         puzzle={printProject.data.puzzle}
         credit={printProject.data.credit}
+        hideReference={isSecretPicture(printProject.data.puzzle) && !isFinished(printProject.meta)}
         onClose={() => setPrintProject(null)}
       />
     );
@@ -310,6 +316,21 @@ export default function App() {
         reward={wallet && upcomingReward(wallet, activeProject.meta.id, activeProject.data.puzzle)}
         onExit={returnToGallery}
         onHang={(id) => void hangFinished(id)}
+      />
+    );
+  }
+
+  if (draft?.mystery && source) {
+    return (
+      <MysteryDesignScreen
+        engine={engine}
+        source={source}
+        name={draft.name}
+        settings={settings}
+        onSettingsChange={setSettings}
+        credit={draft.credit}
+        onCancel={returnToGallery}
+        onStart={handleStart}
       />
     );
   }
@@ -397,6 +418,7 @@ export default function App() {
         error={error}
         loadingPhoto={draft !== null || fetchingDaily}
         onChoosePhoto={handleChoosePhoto}
+        engine={thumbnailEngine}
         onDailyPhoto={handleDailyPhoto}
         onOpen={handleOpen}
         onRemake={handleRemake}

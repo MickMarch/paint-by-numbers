@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Puzzle } from '../engine/pipeline';
 import { materialInfo } from '../engine/materials';
+import { creditLine, type PhotoCredit } from '../engine/dailyPhoto';
 import { surpriseTheme } from '../engine/surprise';
 import { paletteHex } from '../render/colorUtils';
 import type { FinishReward } from '../storage/studio';
@@ -15,6 +16,7 @@ interface FinishOverlayProps {
   name: string;
   /** Null when the coins are not known yet. */
   reward: FinishReward | null;
+  credit?: PhotoCredit;
   onAdmire(): void;
   onSaveImage(): void;
   onGallery(): void;
@@ -32,6 +34,7 @@ export function FinishOverlay({
   puzzle,
   name,
   reward,
+  credit,
   onAdmire,
   onSaveImage,
   onGallery,
@@ -69,6 +72,14 @@ export function FinishOverlay({
           {isGrid ? `You placed every piece of` : 'You painted'} <strong>{name}</strong>:{' '}
           {puzzle.regionCount.toLocaleString()} {isGrid ? material.unit : 'areas'} in {puzzle.colorCount} colors.
         </p>
+        {credit && (
+          <p className="photo-credit">
+            {credit.title && <span className="finish-title">{credit.title}</span>}
+            <a href={credit.url} target="_blank" rel="noreferrer">
+              {creditLine(credit)}
+            </a>
+          </p>
+        )}
         {theme && (
           <p className="finish-theme">
             Your surprise theme was <strong>{theme.label}</strong>.

@@ -35,6 +35,13 @@ interface PuzzleBase {
   paints?: PaintRef[];
   /** Theme id when colors were swapped for a surprise theme; the finished picture stays hidden until done. */
   surpriseTheme?: string;
+  /** Set on photos of the day, whose picture stays hidden until done. */
+  mystery?: boolean;
+}
+
+/** True while painting should not reveal how the picture ends up. */
+export function isSecretPicture(puzzle: Puzzle): boolean {
+  return Boolean(puzzle.surpriseTheme || puzzle.mystery);
 }
 
 /** Outlined regions. Older saved paintings have no `kind`. */

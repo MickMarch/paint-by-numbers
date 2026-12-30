@@ -20,6 +20,8 @@ export interface PhotoCredit {
   url: string;
   license?: string;
   licenseUrl?: string;
+  /** What the picture shows, kept from the artist until it is painted. */
+  title?: string;
 }
 
 export interface DailyPhoto {
@@ -44,12 +46,13 @@ const WIKIMEDIA_THUMB_WIDTH = 1920;
 const WIKIMEDIA_CARD_WIDTH = 500;
 const WIKIMEDIA_THUMB_WIDTH_PATTERN = /\/\d+px-/;
 const WIKIMEDIA_SITE = 'Wikimedia Commons';
-const WIKIMEDIA_FALLBACK_NAME = 'Picture of the day';
+const WIKIMEDIA_NAME = 'Wikipedia pick';
+const PICSUM_NAME = 'Daily photo';
 /** Days to look back when today's feed has no picture yet. */
 const WIKIMEDIA_DAYS_BACK = 3;
 const API_USER_AGENT = 'paint-by-numbers (https://github.com/MickMarch/paint-by-numbers)';
 
-const MAX_NAME_LENGTH = 40;
+const MAX_TITLE_LENGTH = 140;
 const ELLIPSIS = '...';
 const ISO_DATE_LENGTH = 10;
 const MS_PER_DAY = 86_400_000;
@@ -61,11 +64,16 @@ function utcDay(date: Date): string {
   return date.toISOString().slice(0, ISO_DATE_LENGTH);
 }
 
-function clipName(text: string): string {
+function clipText(text: string): string {
   const trimmed = text.trim();
-  return trimmed.length > MAX_NAME_LENGTH
-    ? `${trimmed.slice(0, MAX_NAME_LENGTH - ELLIPSIS.length).trimEnd()}${ELLIPSIS}`
+  return trimmed.length > MAX_TITLE_LENGTH
+    ? `${trimmed.slice(0, MAX_TITLE_LENGTH - ELLIPSIS.length).trimEnd()}${ELLIPSIS}`
     : trimmed;
+}
+
+/** Names say only the day, because the picture is a surprise. */
+function dailyName(label: string, today: Date): string {
+  return `${label}, ${today.toLocaleDateString(undefined, NAME_DATE_FORMAT)}`;
 }
 
 async function fetchOk(url: string, init?: RequestInit): Promise<Response> {
@@ -79,7 +87,7 @@ export interface DailyPreview {
   source: DailySourceId;
   name: string;
   credit: PhotoCredit;
-  /** Small image for the gallery card. */
+  /** Small image the gallery card draws its outlines from. */
   thumbUrl: string;
   /** Full-size image to paint. */
   photoUrl: string;
@@ -101,7 +109,7 @@ async function previewPicsum(today: Date): Promise<DailyPreview> {
     : null;
   return {
     source: 'picsum',
-    name: `Daily photo, ${today.toLocaleDateString(undefined, NAME_DATE_FORMAT)}`,
+    name: dailyName(PICSUM_NAME, today),
     credit: { author: info?.author ?? 'Unknown', site: PICSUM_SITE, url: info?.url ?? PICSUM_ORIGIN },
     thumbUrl: thumb.url,
     photoUrl: id
@@ -147,13 +155,14 @@ async function previewWikimedia(today: Date): Promise<DailyPreview> {
   if (!image) throw new Error('No picture of the day was published');
   return {
     source: 'wikimedia',
-    name: clipName(image.description?.text || WIKIMEDIA_FALLBACK_NAME),
+    name: dailyName(WIKIMEDIA_NAME, today),
     credit: {
       author: image.artist?.text.trim() || 'Unknown',
       site: WIKIMEDIA_SITE,
       url: image.file_page,
       license: image.license?.type,
       licenseUrl: image.license?.url,
+      title: image.description?.text && clipText(image.description.text),
     },
     thumbUrl: wikimediaThumbUrl(image, WIKIMEDIA_CARD_WIDTH),
     photoUrl: wikimediaThumbUrl(image, WIKIMEDIA_THUMB_WIDTH),

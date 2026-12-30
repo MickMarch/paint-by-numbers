@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { BoardColorId } from '../engine/boards';
 import { materialInfo } from '../engine/materials';
-import type { Puzzle } from '../engine/pipeline';
+import { isSecretPicture, type Puzzle } from '../engine/pipeline';
 import { COUNTDOWN_START, advanceCountdown } from '../engine/countdown';
 import { IS_DEV_CHANNEL } from '../channel';
 import { useAutosave } from '../hooks/useAutosave';
@@ -22,7 +22,7 @@ import { HintIcon } from './HintIcon';
 import { KidIcon } from './KidIcon';
 import { BoardColorDialog } from './BoardColorPicker';
 import { BoardView } from './BoardView';
-import { Palette } from './Palette';
+import { PaintTray } from './PaintTray';
 import { RocketLaunch } from './RocketLaunch';
 import { SaveImageDialog } from './SaveImageDialog';
 
@@ -121,8 +121,8 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
   const isComplete = remaining === 0;
   const totalArea = puzzle.width * puzzle.height;
   const paintedArea = filledArea.reduce((sum, area) => sum + area, 0);
-  // Surprise colors stay secret until the last area is painted.
-  const canPeek = !puzzle.surpriseTheme || isComplete;
+  // Surprise colors and photos of the day stay secret until the last area is painted.
+  const canPeek = !isSecretPicture(puzzle) || isComplete;
   const percent = isComplete ? PERCENT : Math.floor((paintedArea / totalArea) * PERCENT);
 
   // The name lives here so an autosave after renaming writes the new name, never the old one.
@@ -333,6 +333,7 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
             puzzle={puzzle}
             name={name}
             reward={reward}
+            credit={project.data.credit}
             onRename={rename}
             onAdmire={() => setShowFinish(false)}
             onSaveImage={() => setShowSave(true)}
@@ -342,15 +343,13 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
         )}
       </main>
       {!isComplete && (
-        <footer className="palette-dock">
-          <Palette
-            puzzle={puzzle}
-            filledArea={filledArea}
-            selected={selectedColor}
-            onSelect={handleSelect}
-            onPiecePointerDown={isBeads ? startDrag : undefined}
-          />
-        </footer>
+        <PaintTray
+          puzzle={puzzle}
+          filledArea={filledArea}
+          selected={selectedColor}
+          onSelect={handleSelect}
+          onPiecePointerDown={isBeads ? startDrag : undefined}
+        />
       )}
       {launching && <RocketLaunch palette={puzzle.palette} colorCount={puzzle.colorCount} onDone={endLaunch} />}
       {showBoard && (

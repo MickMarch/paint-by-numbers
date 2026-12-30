@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { IS_DEV_CHANNEL } from '../channel';
+import type { PuzzleEngine } from '../engine/client';
 import type { DailyPreview } from '../engine/dailyPhoto';
 import { DailyPhotoCards } from './DailyPhotoCards';
 import { BACKUP_ACCEPT } from '../storage/backup';
@@ -23,6 +24,8 @@ interface GalleryScreenProps {
   error: string | null;
   loadingPhoto: boolean;
   onChoosePhoto(file: File): void;
+  /** Draws the outlines on the photo of the day cards. */
+  engine: PuzzleEngine | null;
   onDailyPhoto(preview: DailyPreview): void;
   onOpen(id: string): void;
   onRemake(id: string, mode: RemakeMode): void;
@@ -108,7 +111,7 @@ export function GalleryScreen(props: GalleryScreenProps) {
         <p className="hint">or drop one here. Your paintings save on this device automatically.</p>
         <p className="hint">Or paint one of today's photos:</p>
         <div className="gallery-grid welcome-daily">
-          <DailyPhotoCards disabled={props.loadingPhoto} onPick={props.onDailyPhoto} />
+          <DailyPhotoCards engine={props.engine} disabled={props.loadingPhoto} onPick={props.onDailyPhoto} />
         </div>
         {isIos() && isStandalone() && (
           <p className="hint">Painted in Safari before? Back up there, then restore the file here.</p>
@@ -150,7 +153,7 @@ export function GalleryScreen(props: GalleryScreenProps) {
       />
       {props.error && <p className="error-text">{props.error}</p>}
       <div className="gallery-grid">
-        <DailyPhotoCards disabled={props.loadingPhoto} onPick={props.onDailyPhoto} />
+        <DailyPhotoCards engine={props.engine} disabled={props.loadingPhoto} onPick={props.onDailyPhoto} />
         <label className="gallery-card new-card">
           <span className="new-card-plus" aria-hidden="true">
             +

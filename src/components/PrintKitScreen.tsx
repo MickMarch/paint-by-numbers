@@ -13,6 +13,8 @@ interface PrintKitScreenProps {
   name: string;
   puzzle: Puzzle;
   credit?: PhotoCredit;
+  /** Leaves out the finished picture while it is still a surprise. */
+  hideReference: boolean;
   onClose(): void;
 }
 
@@ -66,7 +68,7 @@ function amountLabel(percent: number): string {
 }
 
 /** Print-ready pages for a kit: a numbered outline to paint on and a color key with a reference. */
-export function PrintKitScreen({ name, puzzle, credit, onClose }: PrintKitScreenProps) {
+export function PrintKitScreen({ name, puzzle, credit, hideReference, onClose }: PrintKitScreenProps) {
   const kit = useMemo(() => (puzzle.kind === 'beads' ? null : buildPaintKit(puzzle)), [puzzle]);
   const paints = puzzle.paints?.length === puzzle.colorCount ? puzzle.paints : null;
 
@@ -102,7 +104,7 @@ export function PrintKitScreen({ name, puzzle, credit, onClose }: PrintKitScreen
                 ? `Every number is a bottle of ${paints[0].brand} paint. Go by the paint name: printers change colors. Dab each paint in its empty box before you start, and use those as your true colors.`
                 : 'Paint each area in the color with its number. The share is how much of the picture each color covers, to help gauge how much paint to mix.'}
             </p>
-            <ReferencePicture kit={kit} palette={puzzle.palette} />
+            {!hideReference && <ReferencePicture kit={kit} palette={puzzle.palette} />}
             <ol className={`print-key${paints ? ' has-paints' : ''}`}>
               {kit.colors.map((entry) => (
                 <li key={entry.color} className="print-key-item">

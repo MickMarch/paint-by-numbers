@@ -7,7 +7,6 @@ import {
   CUSTOM_DIFFICULTY_ID,
   DEFAULT_PUZZLE_KIND,
   DETAIL_MIN_AREA_PER_MEGAPIXEL,
-  DIFFICULTY_LEVELS,
   ENHANCE_STEPS,
   LOOK_PRESETS,
   SHIFT_STEPS,
@@ -26,6 +25,7 @@ import { useLookThumbnails } from '../hooks/useLookThumbnails';
 import { usePuzzleBuild } from '../hooks/usePuzzleBuild';
 import { BoardColorPicker } from './BoardColorPicker';
 import { BoardView } from './BoardView';
+import { DifficultyPicker } from './DifficultyPicker';
 import { LookStrip } from './LookStrip';
 
 type SliderKey = Exclude<keyof TuningSettings, 'kind' | 'beadShortSide' | 'material' | 'paintBrand' | 'surprise'>;
@@ -128,10 +128,6 @@ export function DesignScreen(props: DesignScreenProps) {
   const applyLook = (id: string) => {
     const preset = LOOK_PRESETS.find((candidate) => candidate.id === id);
     if (preset) onSettingsChange({ ...settings, ...preset.look });
-  };
-  const applyDifficulty = (id: string) => {
-    const level = DIFFICULTY_LEVELS.find((candidate) => candidate.id === id);
-    if (level) onSettingsChange({ ...settings, colorCount: level.colorCount, detailLevel: level.detailLevel });
   };
   const updateSetting = (key: SliderKey) => (event: ChangeEvent<HTMLInputElement>) =>
     onSettingsChange({ ...settings, [key]: Number(event.target.value) });
@@ -317,20 +313,7 @@ export function DesignScreen(props: DesignScreenProps) {
 
         <div className="panel-section">
           <h2>Difficulty</h2>
-          <div className="segmented difficulty" role="radiogroup" aria-label="Difficulty">
-            {DIFFICULTY_LEVELS.map((level) => (
-              <button
-                key={level.id}
-                type="button"
-                role="radio"
-                aria-checked={difficultyId === level.id}
-                className={difficultyId === level.id ? 'is-active' : ''}
-                onClick={() => applyDifficulty(level.id)}
-              >
-                {level.label}
-              </button>
-            ))}
-          </div>
+          <DifficultyPicker settings={settings} onChange={onSettingsChange} />
           {puzzle && (
             <p className="estimate">
               {difficultyId === CUSTOM_DIFFICULTY_ID && 'Custom | '}

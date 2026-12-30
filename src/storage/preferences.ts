@@ -8,6 +8,7 @@ const KEYS = {
   kidMode: `${PREFERENCE_PREFIX}kidMode`,
   artGrid: `${PREFERENCE_PREFIX}artGrid`,
   theme: `${PREFERENCE_PREFIX}theme`,
+  hideCompletedColors: `${PREFERENCE_PREFIX}hideCompletedColors`,
 } as const;
 
 const ENABLED = 1;
@@ -59,6 +60,8 @@ export const preferences = {
   /** My art opens as a flat grid instead of the 3D room. */
   artGrid: () => readNumber(KEYS.artGrid) === ENABLED,
   setArtGrid: (enabled: boolean) => writeNumber(KEYS.artGrid, enabled ? ENABLED : DISABLED),
+  hideCompletedColors: () => readNumber(KEYS.hideCompletedColors) === ENABLED,
+  setHideCompletedColors: (enabled: boolean) => writeNumber(KEYS.hideCompletedColors, enabled ? ENABLED : DISABLED),
   /** Raw stored theme choice; see theme.ts for the allowed values. */
   theme: () => readString(KEYS.theme),
   setTheme: (theme: string) => writeString(KEYS.theme, theme),

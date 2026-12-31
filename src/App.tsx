@@ -23,6 +23,7 @@ import { downloadDailyPhoto, type DailyPreview, type PhotoCredit } from './engin
 import { loadSourceImage, type SourceImage } from './engine/image';
 import { randomSurpriseTheme, surprisePalette } from './engine/surprise';
 import { isSecretPicture, type Puzzle } from './engine/pipeline';
+import { asPainted } from './engine/realistic';
 import { createBackup, downloadBlob, restoreBackup } from './storage/backup';
 import { preferences } from './storage/preferences';
 import {
@@ -227,7 +228,7 @@ export default function App() {
     if (!draft) return;
     try {
       const { name, photo, credit, replaceId, mystery } = draft;
-      const finalPuzzle = { ...withSurpriseColors(puzzle, settings), mystery };
+      const finalPuzzle = { ...withSurpriseColors(puzzle, settings), mystery, realistic: settings.realistic };
       if (replaceId) forgetArt(replaceId);
       const previous = replaceId ? await loadProject(replaceId) : null;
       const project = replaceId
@@ -313,7 +314,9 @@ export default function App() {
       <PlayScreen
         key={activeProject.meta.id}
         project={activeProject}
-        reward={wallet && upcomingReward(wallet, activeProject.meta.id, activeProject.data.puzzle)}
+        rewardFor={(outcome) =>
+          wallet && upcomingReward(wallet, activeProject.meta.id, activeProject.data.puzzle, outcome)
+        }
         onExit={returnToGallery}
         onHang={(id) => void hangFinished(id)}
       />
@@ -356,7 +359,7 @@ export default function App() {
   const saveDialog = saveProject && (
     <SaveImageDialog
       name={saveProject.meta.name}
-      puzzle={saveProject.data.puzzle}
+      puzzle={asPainted(saveProject.data.puzzle, saveProject.progress.realistic)}
       filled={saveProject.progress.filled}
       onClose={() => setSaveProject(null)}
     />

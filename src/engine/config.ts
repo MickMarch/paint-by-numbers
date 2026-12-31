@@ -88,6 +88,8 @@ export interface TuningSettings extends LookSettings {
   paintBrand?: PaintBrandId | null;
   /** Swaps the photo's colors for a random theme with the same lightness. Digital only, so no paint brand. */
   surprise?: boolean;
+  /** Any color can go anywhere while painting. Missing means classic; never changes the puzzle itself. */
+  realistic?: boolean;
   colorCount: number;
   detailLevel: number;
   blurRadius: number;

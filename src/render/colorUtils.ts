@@ -21,6 +21,11 @@ export function paletteHex(palette: Uint8Array, index: number): string {
 
 export function contrastingText(palette: Uint8Array, index: number): string {
   const o = index * RGB_CHANNELS;
-  const luma = palette[o] * LUMA_RED + palette[o + 1] * LUMA_GREEN + palette[o + 2] * LUMA_BLUE;
+  return textOn([palette[o], palette[o + 1], palette[o + 2]]);
+}
+
+/** Dark or light text, whichever reads better on the color. */
+export function textOn([red, green, blue]: readonly [number, number, number]): string {
+  const luma = red * LUMA_RED + green * LUMA_GREEN + blue * LUMA_BLUE;
   return luma > LIGHT_BACKGROUND_LUMA ? DARK_TEXT : LIGHT_TEXT;
 }

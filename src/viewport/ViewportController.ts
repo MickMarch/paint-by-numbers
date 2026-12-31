@@ -24,7 +24,15 @@ export interface Point {
 }
 
 type Gesture =
-  | { kind: 'pan'; pointerId: number; start: Point; origin: Point; moved: boolean; tapEligible: boolean }
+  | {
+      kind: 'pan';
+      pointerId: number;
+      start: Point;
+      origin: Point;
+      slopPx: number;
+      moved: boolean;
+      tapEligible: boolean;
+    }
   | { kind: 'stroke'; pointerId: number; start: Point; started: boolean }
   | { kind: 'pinch'; startDistance: number; startScale: number; anchor: Point }
   | null;
@@ -45,10 +53,13 @@ export interface ViewportCallbacks {
 export interface ViewportOptions {
   /** Highest zoom, in screen px per content unit. */
   maxScreenPxPerUnit?: number;
+  /** Finger travel (CSS px) that starts a pan, asked at every press so it can change while playing. */
+  touchSlopPx?(): number;
 }
 
 export const DRAGGING_ATTRIBUTE = 'data-dragging';
 const MOUSE_POINTER = 'mouse';
+const TOUCH_POINTER = 'touch';
 
 const PRIMARY_BUTTON = 0;
 const WHEEL_DELTA_LINE = 1;
@@ -74,6 +85,7 @@ export class ViewportController {
   private flightFrame = 0;
   private readonly resizeObserver: ResizeObserver;
   private readonly maxScreenPxPerUnit: number;
+  private readonly touchSlopPx: () => number;
 
   constructor(
     private readonly element: HTMLElement,
@@ -81,6 +93,7 @@ export class ViewportController {
     options: ViewportOptions = {},
   ) {
     this.maxScreenPxPerUnit = options.maxScreenPxPerUnit ?? MAX_SCREEN_PX_PER_IMAGE_PX;
+    this.touchSlopPx = options.touchSlopPx ?? (() => TAP_SLOP_PX);
     element.addEventListener('pointerdown', this.handlePointerDown);
     element.addEventListener('pointermove', this.handlePointerMove);
     element.addEventListener('pointerup', this.handlePointerUp);
@@ -206,7 +219,7 @@ export class ViewportController {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
 
-  private startPan(pointerId: number, tapEligible: boolean): void {
+  private startPan(pointerId: number, tapEligible: boolean, slopPx = TAP_SLOP_PX): void {
     const point = this.pointers.get(pointerId);
     if (!point) return;
     this.gesture = {
@@ -214,6 +227,7 @@ export class ViewportController {
       pointerId,
       start: { ...point },
       origin: { x: this.transform.x, y: this.transform.y },
+      slopPx,
       moved: !tapEligible,
       tapEligible,
     };
@@ -241,7 +255,8 @@ export class ViewportController {
       if (event.button === PRIMARY_BUTTON && this.callbacks.canStrokeAt?.(image.x, image.y)) {
         this.gesture = { kind: 'stroke', pointerId: event.pointerId, start: { ...point }, started: false };
       } else {
-        this.startPan(event.pointerId, event.button === PRIMARY_BUTTON);
+        const slopPx = event.pointerType === TOUCH_POINTER ? this.touchSlopPx() : TAP_SLOP_PX;
+        this.startPan(event.pointerId, event.button === PRIMARY_BUTTON, slopPx);
       }
     } else if (this.pointers.size === 2) {
       this.startPinch();
@@ -266,13 +281,15 @@ export class ViewportController {
 
     if (gesture.kind === 'pan' && gesture.pointerId === event.pointerId) {
       const point = this.pointers.get(event.pointerId)!;
-      const dx = point.x - gesture.start.x;
-      const dy = point.y - gesture.start.y;
-      if (!gesture.moved && Math.hypot(dx, dy) > TAP_SLOP_PX) gesture.moved = true;
+      if (!gesture.moved && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) > gesture.slopPx) {
+        gesture.moved = true;
+        // The pan begins here, so passing the threshold never makes the picture jump.
+        gesture.start = { ...point };
+      }
       if (gesture.moved) {
         this.setDragging(true);
-        this.transform.x = gesture.origin.x + dx;
-        this.transform.y = gesture.origin.y + dy;
+        this.transform.x = gesture.origin.x + point.x - gesture.start.x;
+        this.transform.y = gesture.origin.y + point.y - gesture.start.y;
         this.commit();
       }
     } else if (gesture.kind === 'stroke' && gesture.pointerId === event.pointerId) {
@@ -308,9 +325,12 @@ export class ViewportController {
     const point = this.pointers.get(event.pointerId);
     this.releasePointer(event.pointerId);
     if (!point) return;
-    const image = this.screenToImage(point.x, point.y);
-    if (isTap) this.callbacks.onTap(image.x, image.y);
-    if (event.pointerType === MOUSE_POINTER) this.callbacks.onHover(image);
+    if (isTap) {
+      // A finger that slid a little still paints where it first landed.
+      const image = this.screenToImage(gesture.start.x, gesture.start.y);
+      this.callbacks.onTap(image.x, image.y);
+    }
+    if (event.pointerType === MOUSE_POINTER) this.callbacks.onHover(this.screenToImage(point.x, point.y));
   };
 
   private readonly handlePointerCancel = (event: PointerEvent): void => {

@@ -2569,3 +2569,61 @@ button.placard {
   margin: 0 0 12px;
   color: var(--muted);
 }
+
+/* Realistic mode */
+
+.swatch-ring.is-plain {
+  background: none;
+}
+
+.paint-tools {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  z-index: 2;
+  display: grid;
+  gap: 10px;
+  translate: 0 -50%;
+}
+
+.paint-tool {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.paint-tool:disabled {
+  background: var(--bg);
+  color: var(--border);
+  box-shadow: none;
+  cursor: default;
+}
+
+.paint-tool[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+.payout-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.payout-line .coin-icon {
+  flex: none;
+}
+
+.dialog-note + .settings-row {
+  margin-top: 16px;
+}

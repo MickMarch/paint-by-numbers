@@ -12,6 +12,8 @@ interface PaintTrayProps {
   filledArea: Int32Array;
   selected: number | null;
   onSelect(color: number): void;
+  /** Realistic paintings: the tray shows only colors, with this note in place of any progress. */
+  plainStatus?: string;
   /** The loaded piece can be dragged up onto a pixel art board; this receives the press. */
   onPiecePointerDown?(color: number, event: PointerEvent): void;
 }
@@ -19,8 +21,8 @@ interface PaintTrayProps {
 interface PotProps {
   puzzle: Puzzle;
   color: number;
-  /** Painted share of the color, 0 to 1. */
-  progress: number;
+  /** Painted share of the color, 0 to 1, or null to show no progress at all. */
+  progress: number | null;
 }
 
 /** One color with its progress ring: a pot of paint, or a piece for pixel art. */
@@ -29,12 +31,12 @@ function Pot({ puzzle, color, progress }: PotProps) {
   const style = {
     '--swatch': paletteHex(puzzle.palette, color),
     '--swatch-text': contrastingText(puzzle.palette, color),
-    '--progress': `${progress * PERCENT}%`,
+    '--progress': `${(progress ?? 0) * PERCENT}%`,
   } as CSSProperties;
   return (
-    <span className="swatch-ring" style={style}>
+    <span className={`swatch-ring${progress === null ? ' is-plain' : ''}`} style={style}>
       <span className={`swatch-dot ${pieceClass}`}>
-        {progress >= 1 ? (
+        {progress !== null && progress >= 1 ? (
           <svg className="swatch-check" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 12.5l4.5 4.5L19 7.5" />
           </svg>
@@ -62,7 +64,8 @@ function EyeIcon({ open }: { open: boolean }) {
 }
 
 /** The loaded color sits in the middle of the bar; tapping the bar opens the tray with every color. */
-export function PaintTray({ puzzle, filledArea, selected, onSelect, onPiecePointerDown }: PaintTrayProps) {
+export function PaintTray({ puzzle, filledArea, selected, onSelect, plainStatus, onPiecePointerDown }: PaintTrayProps) {
+  const isPlain = plainStatus !== undefined;
   const [open, setOpen] = useState(false);
   const [hideCompleted, setHideCompleted] = useState(preferences.hideCompletedColors);
   const barRef = useRef<HTMLButtonElement>(null);
@@ -74,7 +77,7 @@ export function PaintTray({ puzzle, filledArea, selected, onSelect, onPiecePoint
     progress: puzzle.colorArea[color] ? filledArea[color] / puzzle.colorArea[color] : 0,
   }));
   const completedCount = colors.filter(({ progress }) => progress >= 1).length;
-  const visible = hideCompleted ? colors.filter(({ progress }) => progress < 1) : colors;
+  const visible = hideCompleted && !isPlain ? colors.filter(({ progress }) => progress < 1) : colors;
   const loaded = selected === null ? null : colors[selected];
 
   useEffect(() => {
@@ -98,15 +101,17 @@ export function PaintTray({ puzzle, filledArea, selected, onSelect, onPiecePoint
     <footer className={`palette-dock${isBeads ? ' is-beads' : ''}${open ? ' is-open' : ''}`}>
       {open && <div className="tray-backdrop" onClick={() => setOpen(false)} />}
       <div id={trayId} className="paint-tray" inert={!open}>
-        <div className="tray-header">
-          <span>
-            {completedCount} of {puzzle.colorCount} colors done
-          </span>
-          <button type="button" className="tray-toggle" onClick={toggleCompleted}>
-            <EyeIcon open={!hideCompleted} />
-            {hideCompleted ? 'Show completed colors' : 'Hide completed colors'}
-          </button>
-        </div>
+        {!isPlain && (
+          <div className="tray-header">
+            <span>
+              {completedCount} of {puzzle.colorCount} colors done
+            </span>
+            <button type="button" className="tray-toggle" onClick={toggleCompleted}>
+              <EyeIcon open={!hideCompleted} />
+              {hideCompleted ? 'Show completed colors' : 'Hide completed colors'}
+            </button>
+          </div>
+        )}
         <div className="tray-wells" role="listbox" aria-label="Colors">
           {visible.map(({ color, progress }) => {
             const percent = Math.floor(progress * PERCENT);
@@ -116,12 +121,12 @@ export function PaintTray({ puzzle, filledArea, selected, onSelect, onPiecePoint
                 type="button"
                 role="option"
                 aria-selected={selected === color}
-                aria-label={`Color ${color + 1}, ${percent}% done`}
-                className={`swatch${selected === color ? ' is-selected' : ''}${progress >= 1 ? ' is-complete' : ''}`}
+                aria-label={isPlain ? `Color ${color + 1}` : `Color ${color + 1}, ${percent}% done`}
+                className={`swatch${selected === color ? ' is-selected' : ''}${!isPlain && progress >= 1 ? ' is-complete' : ''}`}
                 onClick={() => pick(color)}
               >
-                <Pot puzzle={puzzle} color={color} progress={progress} />
-                <span className="swatch-percent">{percent}%</span>
+                <Pot puzzle={puzzle} color={color} progress={isPlain ? null : progress} />
+                {!isPlain && <span className="swatch-percent">{percent}%</span>}
               </button>
             );
           })}
@@ -136,12 +141,14 @@ export function PaintTray({ puzzle, filledArea, selected, onSelect, onPiecePoint
         aria-label={open ? 'Close the colors' : `${loaded ? `Color ${loaded.color + 1} loaded. ` : ''}Show all colors`}
         onClick={() => setOpen(!open)}
       >
-        <span className="tray-status">{loaded && `${Math.floor(loaded.progress * PERCENT)}% done`}</span>
+        <span className="tray-status">
+          {plainStatus ?? (loaded && `${Math.floor(loaded.progress * PERCENT)}% done`)}
+        </span>
         <span
           className="tray-loaded"
           onPointerDown={loaded && onPiecePointerDown ? (event) => onPiecePointerDown(loaded.color, event) : undefined}
         >
-          {loaded && <Pot puzzle={puzzle} color={loaded.color} progress={loaded.progress} />}
+          {loaded && <Pot puzzle={puzzle} color={loaded.color} progress={isPlain ? null : loaded.progress} />}
         </span>
         <span className="tray-expand">
           {open ? 'Close' : 'All colors'}

@@ -1,3 +1,4 @@
+import { realisticCoins, type RealisticOutcome } from '../engine/realistic';
 import { DEFAULT_PUZZLE_KIND, type PuzzleKind } from '../engine/config';
 import type { Puzzle } from '../engine/pipeline';
 
@@ -46,11 +47,16 @@ export interface RoomInfo {
 const UNITS_PER_COIN: Record<PuzzleKind, number> = { paint: 5, beads: 55 };
 /** Even a tiny picture is worth something. */
 const MIN_PAINTING_COINS = 5;
+const FLAWLESS: RealisticOutcome = { spent: 0, mistakes: 0 };
 
 /** Coins for a finished painting: more areas or cells take longer, so they pay more. */
-export function coinsForPuzzle(puzzle: Pick<Puzzle, 'kind' | 'regionCount'>): number {
+export function coinsForPuzzle(
+  puzzle: Pick<Puzzle, 'kind' | 'regionCount' | 'realistic'>,
+  outcome: RealisticOutcome = FLAWLESS,
+): number {
   const perCoin = UNITS_PER_COIN[puzzle.kind ?? DEFAULT_PUZZLE_KIND];
-  return Math.max(MIN_PAINTING_COINS, Math.floor(puzzle.regionCount / perCoin));
+  const coins = Math.max(MIN_PAINTING_COINS, Math.floor(puzzle.regionCount / perCoin));
+  return puzzle.realistic ? realisticCoins(coins, outcome) : coins;
 }
 
 const PAPER_SLOT: SlotInfo = { id: 'surface', label: 'Paper', upgrades: false };

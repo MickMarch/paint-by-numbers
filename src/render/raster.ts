@@ -1,4 +1,5 @@
 import type { Puzzle } from '../engine/pipeline';
+import { puzzleHighlight } from './highlight';
 
 export type ViewMode = 'puzzle' | 'preview' | 'original';
 
@@ -8,25 +9,32 @@ const OPAQUE = 255;
 
 export const OUTLINE_COLOR = '#6e6e76';
 export const EMPTY_RGB = [255, 255, 255] as const;
-export const HIGHLIGHT_RGB = [214, 218, 228] as const;
 
 export interface DisplayState {
   filled: Uint8Array;
   mode: ViewMode;
   highlightColor: number | null;
+  /** Realistic paintings: palette color + 1 the player put in each area, which may not be the right one. */
+  painted?: Uint8Array;
+  /** Keeps numbers and outlines on painted areas, so nothing gives away which are right. */
+  keepGuides?: boolean;
+}
+
+/** Palette color a filled or previewed region shows. */
+export function shownColor(puzzle: Puzzle, state: DisplayState, region: number): number {
+  return state.painted && state.mode === 'puzzle' ? state.painted[region] - 1 : puzzle.regionColor[region];
 }
 
 /** RGB a region shows in the given state. Writes into out to avoid allocation. */
 export function regionDisplayRgb(puzzle: Puzzle, state: DisplayState, region: number, out: number[]): void {
-  const color = puzzle.regionColor[region];
   if (state.mode !== 'puzzle' || state.filled[region]) {
-    const o = color * RGB_CHANNELS;
+    const o = shownColor(puzzle, state, region) * RGB_CHANNELS;
     out[0] = puzzle.palette[o];
     out[1] = puzzle.palette[o + 1];
     out[2] = puzzle.palette[o + 2];
     return;
   }
-  const rgb = color === state.highlightColor ? HIGHLIGHT_RGB : EMPTY_RGB;
+  const rgb = puzzle.regionColor[region] === state.highlightColor ? puzzleHighlight(puzzle) : EMPTY_RGB;
   out[0] = rgb[0];
   out[1] = rgb[1];
   out[2] = rgb[2];

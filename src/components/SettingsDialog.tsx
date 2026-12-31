@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { THEME_CHOICES, savedTheme, setTheme, type ThemeChoice } from '../theme';
+import { preferences } from '../storage/preferences';
+import { SWIPE_CHOICES, savedSwipe, type SwipeChoice } from '../viewport/swipe';
 import { Dialog } from './Dialog';
 
 /** Device settings. Kept on this device only, like the paintings. */
@@ -8,6 +10,11 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
   const pickTheme = (choice: ThemeChoice) => {
     setTheme(choice);
     setThemeState(choice);
+  };
+  const [swipe, setSwipe] = useState<SwipeChoice>(savedSwipe);
+  const pickSwipe = (choice: SwipeChoice) => {
+    preferences.setSwipe(choice);
+    setSwipe(choice);
   };
   return (
     <Dialog title="Settings" onClose={onClose} closeLabel="Done">
@@ -29,6 +36,26 @@ export function SettingsDialog({ onClose }: { onClose(): void }) {
         </div>
       </div>
       <p className="dialog-note">System matches your device's light or dark mode.</p>
+      <div className="settings-row">
+        <span id="swipe-label">Swipe to move</span>
+        <div className="segmented" role="radiogroup" aria-labelledby="swipe-label">
+          {SWIPE_CHOICES.map((choice) => (
+            <button
+              key={choice.id}
+              type="button"
+              role="radio"
+              aria-checked={swipe === choice.id}
+              className={swipe === choice.id ? 'is-active' : ''}
+              onClick={() => pickSwipe(choice.id)}
+            >
+              {choice.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="dialog-note">
+        Firm needs a longer slide before the picture moves, so wobbly taps still paint. Kid mode always uses Firm.
+      </p>
     </Dialog>
   );
 }

@@ -1,4 +1,4 @@
-/** Pointer travel (CSS px) beyond which a press becomes a drag instead of a tap. */
+/** Pointer travel (CSS px) beyond which a press becomes a drag instead of a tap. Touch has its own, see swipe.ts. */
 export const TAP_SLOP_PX = 8;
 
 export const WHEEL_ZOOM_SENSITIVITY = 0.0015;

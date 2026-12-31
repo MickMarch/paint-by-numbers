@@ -1,6 +1,7 @@
 import type { BoardColorId } from '../engine/boards';
 import { materialInfo } from '../engine/materials';
 import type { BeadPuzzle } from '../engine/pipeline';
+import { asPainted } from '../engine/realistic';
 import { boardRgb } from '../render/pieces';
 import type { BeadGrid } from './beads3d';
 import { GALLERY_THUMBNAIL_SIDE } from '../hooks/useAutosave';
@@ -41,7 +42,7 @@ export function finishedArt(id: string): Promise<FinishedArt | null> {
     art = loadProject(id)
       .then(async (project) => {
         if (!project) return null;
-        const { puzzle } = project.data;
+        const puzzle = asPainted(project.data.puzzle, project.progress.realistic);
         const blob = await canvasToBlob(renderPuzzleCanvas(puzzle, ART_SIDE));
         if (!blob) return null;
         const url = URL.createObjectURL(blob);
@@ -62,7 +63,8 @@ export function finishedCard(id: string): Promise<string | null> {
     card = loadProject(id)
       .then(async (project) => {
         if (!project) return null;
-        const blob = await canvasToBlob(renderPuzzleCanvas(project.data.puzzle, GALLERY_THUMBNAIL_SIDE));
+        const puzzle = asPainted(project.data.puzzle, project.progress.realistic);
+        const blob = await canvasToBlob(renderPuzzleCanvas(puzzle, GALLERY_THUMBNAIL_SIDE));
         return blob && URL.createObjectURL(blob);
       })
       .catch(() => null);
@@ -86,7 +88,8 @@ export async function changeBoardColor(id: string, color: BoardColorId): Promise
   const project = await setBoardColor(id, color);
   if (!project) return null;
   forgetArt(id);
-  const canvas = renderPuzzleCanvas(project.data.puzzle, GALLERY_THUMBNAIL_SIDE, project.progress.filled);
+  const puzzle = asPainted(project.data.puzzle, project.progress.realistic);
+  const canvas = renderPuzzleCanvas(puzzle, GALLERY_THUMBNAIL_SIDE, project.progress.filled);
   const blob = await canvasToBlob(canvas);
   if (blob) await saveThumbnail(id, blob);
   return project;

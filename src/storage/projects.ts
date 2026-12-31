@@ -2,6 +2,7 @@ import type { BoardColorId } from '../engine/boards';
 import type { TuningSettings } from '../engine/config';
 import type { PhotoCredit } from '../engine/dailyPhoto';
 import type { Puzzle } from '../engine/pipeline';
+import { freshRealistic, type RealisticProgress } from '../engine/realistic';
 import { STORES, dbDeleteEverywhere, dbGet, dbGetAll, dbPut, dbPutMany } from './db';
 
 export interface ProjectMeta {
@@ -32,6 +33,8 @@ export interface ProjectProgress {
   /** Regions in the order they were painted, for replay. */
   fillOrder: Int32Array;
   selectedColor: number | null;
+  /** Set on realistic paintings, whose `filled` only says that an area has some paint. */
+  realistic?: RealisticProgress;
 }
 
 interface ThumbRecord {
@@ -87,6 +90,7 @@ async function writeFreshProject(
     filled: new Uint8Array(puzzle.regionCount),
     fillOrder: new Int32Array(0),
     selectedColor: 0,
+    ...(puzzle.realistic && { realistic: freshRealistic(puzzle.regionCount) }),
   };
   await dbPutMany([
     { store: STORES.meta, value: meta },

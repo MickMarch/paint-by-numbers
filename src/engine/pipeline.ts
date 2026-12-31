@@ -37,6 +37,8 @@ interface PuzzleBase {
   surpriseTheme?: string;
   /** Set on photos of the day, whose picture stays hidden until done. */
   mystery?: boolean;
+  /** Painted in realistic mode: any color goes anywhere and mistakes only count at the end. */
+  realistic?: boolean;
 }
 
 /** True while painting should not reveal how the picture ends up. */

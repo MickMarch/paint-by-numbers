@@ -2,6 +2,7 @@ import { materialInfo, type GridMaterial } from '../engine/materials';
 import type { BeadPuzzle } from '../engine/pipeline';
 import type { ViewTransform } from '../viewport/ViewportController';
 import {
+  boardRgb,
   boardStyle,
   CELL_SIDES,
   drawFringe,
@@ -13,7 +14,9 @@ import {
   type PieceShape,
   type Rgb,
 } from './pieces';
-import type { DisplayState } from './raster';
+import { contrastingText, textOn } from './colorUtils';
+import { pickHighlight } from './highlight';
+import { shownColor, type DisplayState } from './raster';
 
 const RGB_CHANNELS = 3;
 const HALF = 0.5;
@@ -46,7 +49,7 @@ const SPRITE_KINDS = 1 + CELL_SIDES;
 /** Hash multipliers that pick a tuft variant per cell without visible repeats. */
 const VARIANT_HASH_X = 73856093;
 const VARIANT_HASH_Y = 19349663;
-const HIGHLIGHT_MIX_TO_WHITE = 0.72;
+const GHOST_MIX_TO_WHITE = 0.72;
 const WHITE_CHANNEL = 255;
 const WHITE_RGB: Rgb = [WHITE_CHANNEL, WHITE_CHANNEL, WHITE_CHANNEL];
 const BLACK_RGB: Rgb = [0, 0, 0];
@@ -70,23 +73,26 @@ function cellVariant(column: number, row: number, variants: number): number {
   return variants === 1 ? 0 : ((Math.imul(column, VARIANT_HASH_X) ^ Math.imul(row, VARIANT_HASH_Y)) >>> 0) % variants;
 }
 
-function highlightRgb(rgb: Rgb): Rgb {
-  const toWhite = (channel: number) => Math.round(channel + (WHITE_CHANNEL - channel) * HIGHLIGHT_MIX_TO_WHITE);
+function ghostRgb(rgb: Rgb): Rgb {
+  const toWhite = (channel: number) => Math.round(channel + (WHITE_CHANNEL - channel) * GHOST_MIX_TO_WHITE);
   return [toWhite(rgb[0]), toWhite(rgb[1]), toWhite(rgb[2])];
 }
 
 /**
  * Pieces of one material in every palette color, rendered lazily at several sizes.
- * Highlighted (selected color) and baseplate variants share the cache.
+ * Highlighted (selected color), ghost and baseplate variants share the cache.
  */
 export class BeadSprites {
   readonly material: GridMaterial;
   readonly board: BoardStyle;
-  readonly highlightColors: string[];
+  /** Pale tint per palette color, marking unplaced spots in thumbnails. */
+  readonly ghostColors: string[];
+  /** Marks the selected color's spots without passing for any palette color or the board. */
+  readonly highlight: Rgb;
   /** Flat backing under each placed cell, for materials with one. */
   readonly backingColors: string[] | null;
   readonly shape: PieceShape;
-  /** Palette colors, then their highlight tints, then the baseplate color. */
+  /** Palette colors, then their ghost tints, then the baseplate color and the highlight. */
   private readonly colors: Rgb[];
   private readonly colorCount: number;
   private readonly cache = new Map<number, HTMLCanvasElement>();
@@ -102,9 +108,11 @@ export class BeadSprites {
     this.shape = PIECE_SHAPES[material];
     this.colorCount = colorCount;
     const base = Array.from({ length: colorCount }, (_, color) => paletteRgb(palette, color));
-    const highlights = base.map(highlightRgb);
-    this.colors = [...base, ...highlights, this.board.studRgb ?? WHITE_RGB];
-    this.highlightColors = highlights.map(rgbString);
+    const ghosts = base.map(ghostRgb);
+    const studRgb = this.board.studRgb ?? WHITE_RGB;
+    this.highlight = pickHighlight(palette, colorCount, [boardRgb(material, boardColor), studRgb]);
+    this.colors = [...base, ...ghosts, studRgb, this.highlight];
+    this.ghostColors = ghosts.map(rgbString);
     const { backingShade } = this.shape;
     this.backingColors = backingShade === undefined ? null : base.map((rgb) => mix(rgb, BLACK_RGB, backingShade));
   }
@@ -119,9 +127,19 @@ export class BeadSprites {
     return this.sprite(color, devicePx, variant, BODY_KIND + 1 + side);
   }
 
-  /** Empty baseplate stud, tinted when its spot belongs to the selected color. */
-  emptyStud(color: number, highlighted: boolean, devicePx: number): HTMLCanvasElement {
-    return this.sprite(highlighted ? this.colorCount + color : this.colorCount * 2, devicePx, 0, BODY_KIND);
+  /** Empty baseplate stud. */
+  emptyStud(devicePx: number): HTMLCanvasElement {
+    return this.sprite(this.colorCount * 2, devicePx, 0, BODY_KIND);
+  }
+
+  /** Empty stud on a spot of the selected color. */
+  highlightedStud(devicePx: number): HTMLCanvasElement {
+    return this.sprite(this.colorCount * 2 + 1, devicePx, 0, BODY_KIND);
+  }
+
+  /** Empty stud tinted with the color that belongs there. */
+  ghostStud(color: number, devicePx: number): HTMLCanvasElement {
+    return this.sprite(this.colorCount + color, devicePx, 0, BODY_KIND);
   }
 
   private sprite(index: number, devicePx: number, variant: number, kind: number): HTMLCanvasElement {
@@ -184,20 +202,32 @@ export function drawBeadBoard(
   const holeSide = cellPx * HOLE_SIDE_OF_CELL;
   const inset = cellPx * HIGHLIGHT_INSET_OF_CELL;
   const showLabels = !showAll && cellPx >= MIN_LABEL_CELL_PX;
-  const unplaced: number[] = [];
+  const highlightStyle = rgbString(sprites.highlight);
+  const highlightText = textOn(sprites.highlight);
+  const labels: { cell: number; color: string }[] = [];
 
   for (let row = firstRow; row <= lastRow; row++) {
     const y = transform.y + row * cellPx;
     for (let column = firstColumn; column <= lastColumn; column++) {
       const cell = row * columns + column;
-      if (isPlaced(cell)) continue;
+      if (isPlaced(cell)) {
+        if (showLabels && state.keepGuides) {
+          labels.push({ cell, color: contrastingText(puzzle.palette, shownColor(puzzle, state, cell)) });
+        }
+        continue;
+      }
       const color = regionColor[cell];
       const x = transform.x + column * cellPx;
-      const highlighted = ghostUnplaced || color === state.highlightColor;
+      const highlighted = !ghostUnplaced && color === state.highlightColor;
       if (showStuds) {
-        ctx.drawImage(sprites.emptyStud(color, highlighted, cellDevicePx), x, y, cellPx, cellPx);
-      } else if (highlighted) {
-        ctx.fillStyle = sprites.highlightColors[color];
+        const stud = ghostUnplaced
+          ? sprites.ghostStud(color, cellDevicePx)
+          : highlighted
+            ? sprites.highlightedStud(cellDevicePx)
+            : sprites.emptyStud(cellDevicePx);
+        ctx.drawImage(stud, x, y, cellPx, cellPx);
+      } else if (ghostUnplaced || highlighted) {
+        ctx.fillStyle = ghostUnplaced ? sprites.ghostColors[color] : highlightStyle;
         ctx.fillRect(x + inset, y + inset, cellPx - inset * 2, cellPx - inset * 2);
       }
       // Numbers take the peg's or hole's place once cells are large enough to show them.
@@ -210,7 +240,7 @@ export function drawBeadBoard(
         ctx.arc(x + cellPx * HALF, y + cellPx * HALF, pegRadius, 0, FULL_TURN);
         ctx.fill();
       }
-      if (showLabels) unplaced.push(cell);
+      if (showLabels) labels.push({ cell, color: highlighted ? highlightText : LABEL_COLOR });
     }
   }
 
@@ -233,7 +263,7 @@ export function drawBeadBoard(
       for (let column = fromColumn; column <= toColumn; column++) {
         const cell = row * columns + column;
         if (!isPlaced(cell)) continue;
-        ctx.fillStyle = backingColors[regionColor[cell]];
+        ctx.fillStyle = backingColors[shownColor(puzzle, state, cell)];
         ctx.fillRect(transform.x + column * cellPx, transform.y + row * cellPx, cellPx, cellPx);
       }
     }
@@ -243,7 +273,7 @@ export function drawBeadBoard(
       const cell = row * columns + column;
       if (!isPlaced(cell)) continue;
       const variant = cellVariant(column, row, variants);
-      drawSpread(sprites.piece(regionColor[cell], cellDevicePx, variant), column, row, spread);
+      drawSpread(sprites.piece(shownColor(puzzle, state, cell), cellDevicePx, variant), column, row, spread);
     }
   }
   if (fringeSpread !== undefined) {
@@ -252,7 +282,7 @@ export function drawBeadBoard(
     for (let row = fromRow; row <= toRow; row++) {
       for (let column = fromColumn; column <= toColumn; column++) {
         if (!isPlacedAt(column, row)) continue;
-        const color = regionColor[row * columns + column];
+        const color = shownColor(puzzle, state, row * columns + column);
         const variant = cellVariant(column, row, variants);
         SIDE_STEPS.forEach(([stepColumn, stepRow], side) => {
           if (isPlacedAt(column + stepColumn, row + stepRow)) return;
@@ -262,12 +292,12 @@ export function drawBeadBoard(
     }
   }
 
-  if (unplaced.length === 0) return;
-  ctx.fillStyle = LABEL_COLOR;
+  if (labels.length === 0) return;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `${Math.round(cellPx * LABEL_FONT_OF_CELL)}px ${LABEL_FONT_FAMILY}`;
-  for (const cell of unplaced) {
+  for (const { cell, color } of labels) {
+    ctx.fillStyle = color;
     const x = transform.x + ((cell % columns) + HALF) * cellPx;
     const y = transform.y + (Math.floor(cell / columns) + HALF) * cellPx;
     ctx.fillText(String(regionColor[cell] + 1), x, y);

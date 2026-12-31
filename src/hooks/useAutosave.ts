@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { Puzzle } from '../engine/pipeline';
+import { asPainted } from '../engine/realistic';
 import { canvasToBlob, renderPuzzleCanvas } from '../render/thumbnail';
 import { saveProgress, saveThumbnail, type ProjectMeta, type ProjectProgress } from '../storage/projects';
 
@@ -45,7 +46,8 @@ export function useAutosave(meta: ProjectMeta, puzzle: Puzzle, progress: Project
     window.clearTimeout(thumbTimerRef.current);
     if (!thumbDirtyRef.current) return;
     thumbDirtyRef.current = false;
-    const canvas = renderPuzzleCanvas(puzzle, GALLERY_THUMBNAIL_SIDE, latestRef.current.progress.filled);
+    const { filled, realistic } = latestRef.current.progress;
+    const canvas = renderPuzzleCanvas(asPainted(puzzle, realistic), GALLERY_THUMBNAIL_SIDE, filled);
     void canvasToBlob(canvas).then((blob) => blob && saveThumbnail(meta.id, blob));
   };
 

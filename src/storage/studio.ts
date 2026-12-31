@@ -11,6 +11,7 @@ import {
   type RoomInfo,
 } from '../studio/catalog';
 import type { Puzzle } from '../engine/pipeline';
+import { countMistakes, type RealisticOutcome } from '../engine/realistic';
 import { IS_DEV_CHANNEL } from '../channel';
 import { STORES, dbGet, dbPut } from './db';
 import { loadProject, type ProjectMeta } from './projects';
@@ -136,7 +137,11 @@ function localDay(date: Date): string {
 
 async function paintingCoins(id: string): Promise<number> {
   const project = await loadProject(id).catch(() => null);
-  return project ? coinsForPuzzle(project.data.puzzle) : 0;
+  if (!project) return 0;
+  const { puzzle } = project.data;
+  const { realistic } = project.progress;
+  if (!realistic) return coinsForPuzzle(puzzle);
+  return coinsForPuzzle(puzzle, { spent: realistic.spent, mistakes: countMistakes(puzzle, realistic.painted) });
 }
 
 export interface Bonuses {
@@ -160,10 +165,18 @@ export interface FinishReward extends Bonuses {
 }
 
 /** What finishing this painting is about to pay, shown before the wallet records it. */
-export function upcomingReward(wallet: Wallet, id: string, puzzle: Pick<Puzzle, 'kind' | 'regionCount'>): FinishReward {
+export function upcomingReward(
+  wallet: Wallet,
+  id: string,
+  puzzle: Pick<Puzzle, 'kind' | 'regionCount' | 'realistic'>,
+  outcome?: RealisticOutcome,
+): FinishReward {
   const share = id in wallet.repainting ? wallet.repainting[id] : wallet.rewarded.includes(id) ? 0 : 1;
   if (share === 0) return { painting: 0, milestone: 0, daily: 0 };
-  return { painting: Math.floor(coinsForPuzzle(puzzle) * share), ...bonusesFor(wallet, 1, localDay(new Date())) };
+  return {
+    painting: Math.floor(coinsForPuzzle(puzzle, outcome) * share),
+    ...bonusesFor(wallet, 1, localDay(new Date())),
+  };
 }
 
 /**

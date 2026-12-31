@@ -4,7 +4,8 @@ import { BeadSprites, drawBeadBoard } from '../render/beads';
 import { paletteHex } from '../render/colorUtils';
 import { CURSOR_PAINT, CURSOR_PAN, boardCursorVariables } from '../render/cursors';
 import { ViewportController, type Point } from '../viewport/ViewportController';
-import { NO_REGION, type BoardViewProps } from './boardViewProps';
+import { touchSlopPx } from '../viewport/swipe';
+import { NO_REGION, boardDisplayState, canPaint, isHintTarget, type BoardViewProps } from './boardViewProps';
 
 /** Beads may be zoomed far larger than paint pixels, since one unit is a whole bead. */
 const MAX_SCREEN_PX_PER_BEAD = 96;
@@ -12,9 +13,14 @@ const DEFAULT_BRUSH_HEX = '#4f46e5';
 
 const HINT_FLIGHT_MS = 700;
 const HINT_PULSE_MS = 2400;
+/** Hints on realistic boards are paid for, so they stay longer. */
+const MISTAKE_PULSE_MS = 6000;
 const HINT_PULSE_PERIOD_MS = 600;
 const HINT_STROKE_SCREEN_PX = 4;
 const HINT_COLOR = '#4f46e5';
+/** White edge around a mistake's outline, so it shows on any paint. */
+const MISTAKE_HALO_COLOR = '#ffffff';
+const MISTAKE_HALO_SCREEN_PX = 9;
 const HINT_MIN_ALPHA = 0.35;
 const NO_CELL = NO_REGION;
 const DROP_TARGET_COLOR = '#4f46e5';
@@ -47,10 +53,7 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
     return row * puzzle.width + column;
   };
 
-  const isPlaceable = (cell: number): boolean => {
-    const { puzzle, filled, mode, highlightColor } = propsRef.current;
-    return cell !== NO_CELL && mode === 'puzzle' && !filled[cell] && puzzle.regionColor[cell] === highlightColor;
-  };
+  const isPlaceable = (cell: number): boolean => cell !== NO_CELL && canPaint(propsRef.current, cell);
 
   const updateCursor = () => {
     const container = containerRef.current;
@@ -60,9 +63,9 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
     container.dataset.cursor = placeable ? CURSOR_PAINT : CURSOR_PAN;
   };
 
-  const placeStrokeCell = (cell: number) => {
-    const { puzzle, onRegionTap } = propsRef.current;
-    if (puzzle.regionColor[cell] === strokeColorRef.current) onRegionTap(cell);
+  const placeStrokeCell = (cell: number, continuing = true) => {
+    const { puzzle, realistic, onRegionTap } = propsRef.current;
+    if (realistic || puzzle.regionColor[cell] === strokeColorRef.current) onRegionTap(cell, continuing);
   };
 
   /** Visits every cell on the straight line between two cells, so fast drags skip none. */
@@ -85,7 +88,7 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
     const canvas = canvasRef.current;
     const controller = controllerRef.current;
     if (!canvas || !controller) return;
-    const { puzzle, filled, mode, highlightColor, original } = propsRef.current;
+    const { puzzle, mode, original } = propsRef.current;
     const { width: viewWidth, height: viewHeight } = controller.viewSize;
     const dpr = window.devicePixelRatio || 1;
     const pixelWidth = Math.round(viewWidth * dpr);
@@ -108,17 +111,24 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
       return;
     }
     ctx.imageSmoothingEnabled = true;
-    drawBeadBoard(ctx, puzzle, spritesRef.current, { filled, mode, highlightColor }, t, viewWidth, viewHeight, dpr);
+    const state = boardDisplayState(propsRef.current);
+    drawBeadBoard(ctx, puzzle, spritesRef.current, state, t, viewWidth, viewHeight, dpr);
 
     const hint = hintRef.current;
     const elapsed = performance.now() - hint.startedAt;
-    if (hint.cell !== NO_CELL && elapsed < HINT_PULSE_MS && !filled[hint.cell]) {
+    const pulseMs = propsRef.current.realistic ? MISTAKE_PULSE_MS : HINT_PULSE_MS;
+    if (hint.cell !== NO_CELL && elapsed < pulseMs && isHintTarget(propsRef.current, hint.cell)) {
       const wave = (1 + Math.sin((elapsed / HINT_PULSE_PERIOD_MS) * Math.PI * 2)) / 2;
       ctx.globalAlpha = HINT_MIN_ALPHA + (1 - HINT_MIN_ALPHA) * wave;
-      ctx.lineWidth = HINT_STROKE_SCREEN_PX;
-      ctx.strokeStyle = HINT_COLOR;
       const x = t.x + (hint.cell % puzzle.width) * t.scale;
       const y = t.y + Math.floor(hint.cell / puzzle.width) * t.scale;
+      if (propsRef.current.realistic) {
+        ctx.lineWidth = MISTAKE_HALO_SCREEN_PX;
+        ctx.strokeStyle = MISTAKE_HALO_COLOR;
+        ctx.strokeRect(x, y, t.scale, t.scale);
+      }
+      ctx.lineWidth = HINT_STROKE_SCREEN_PX;
+      ctx.strokeStyle = HINT_COLOR;
       ctx.strokeRect(x, y, t.scale, t.scale);
       ctx.globalAlpha = 1;
       scheduleDraw();
@@ -182,14 +192,17 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
           if (first) {
             strokeCellRef.current = cell;
             strokeColorRef.current = propsRef.current.puzzle.regionColor[cell];
-            placeStrokeCell(cell);
+            placeStrokeCell(cell, false);
           } else if (cell !== strokeCellRef.current) {
             placeAlong(strokeCellRef.current, cell);
             strokeCellRef.current = cell;
           }
         },
       },
-      { maxScreenPxPerUnit: MAX_SCREEN_PX_PER_BEAD },
+      {
+        maxScreenPxPerUnit: MAX_SCREEN_PX_PER_BEAD,
+        touchSlopPx: () => touchSlopPx(Boolean(propsRef.current.kidMode)),
+      },
     );
     controllerRef.current = controller;
     return () => {
@@ -211,13 +224,13 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
   useEffect(() => {
     if (!props.hintRequest) return;
     const controller = controllerRef.current;
-    const { puzzle, filled, highlightColor, onHintResult } = propsRef.current;
-    if (!controller || highlightColor === null) return;
+    const { puzzle, onHintResult } = propsRef.current;
+    if (!controller) return;
     const center = controller.viewCenter();
     let best = NO_CELL;
     let bestDistance = Infinity;
     for (let cell = 0; cell < puzzle.regionCount; cell++) {
-      if (filled[cell] || puzzle.regionColor[cell] !== highlightColor) continue;
+      if (!isHintTarget(propsRef.current, cell)) continue;
       const distance = Math.hypot(puzzle.anchorX[cell] - center.x, puzzle.anchorY[cell] - center.y);
       if (distance < bestDistance) {
         bestDistance = distance;
@@ -235,7 +248,7 @@ export function BeadView(props: BoardViewProps<BeadPuzzle>) {
   useEffect(() => {
     scheduleDraw();
     updateCursor();
-  }, [sprites, props.filled, props.mode, props.highlightColor, props.original]);
+  }, [sprites, props.filled, props.mode, props.highlightColor, props.original, props.realistic]);
 
   const cursorStyle = useMemo(() => {
     const { puzzle, highlightColor } = props;

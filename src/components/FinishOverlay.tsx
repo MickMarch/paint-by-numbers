@@ -17,6 +17,8 @@ interface FinishOverlayProps {
   /** Null when the coins are not known yet. */
   reward: FinishReward | null;
   credit?: PhotoCredit;
+  /** Areas left in the wrong color; realistic paintings only. */
+  mistakes?: number;
   onAdmire(): void;
   onSaveImage(): void;
   onGallery(): void;
@@ -35,6 +37,7 @@ export function FinishOverlay({
   name,
   reward,
   credit,
+  mistakes,
   onAdmire,
   onSaveImage,
   onGallery,
@@ -72,6 +75,13 @@ export function FinishOverlay({
           {isGrid ? `You placed every piece of` : 'You painted'} <strong>{name}</strong>:{' '}
           {puzzle.regionCount.toLocaleString()} {isGrid ? material.unit : 'areas'} in {puzzle.colorCount} colors.
         </p>
+        {mistakes !== undefined && (
+          <p>
+            {mistakes === 0
+              ? 'Every color is right. Perfect!'
+              : `${mistakes.toLocaleString()} of ${puzzle.regionCount.toLocaleString()} have incorrect colors.`}
+          </p>
+        )}
         {credit && (
           <p className="photo-credit">
             {credit.title && <span className="finish-title">{credit.title}</span>}
@@ -85,7 +95,7 @@ export function FinishOverlay({
             Your surprise theme was <strong>{theme.label}</strong>.
           </p>
         )}
-        {reward && reward.painting > 0 ? (
+        {reward && reward.painting + reward.milestone + reward.daily > 0 ? (
           <div className="finish-reward">
             <p className="finish-coins">
               <CoinIcon /> +{reward.painting} coins, and it now hangs in My art.

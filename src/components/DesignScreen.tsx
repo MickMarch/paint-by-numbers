@@ -26,9 +26,10 @@ import { usePuzzleBuild } from '../hooks/usePuzzleBuild';
 import { BoardColorPicker } from './BoardColorPicker';
 import { BoardView } from './BoardView';
 import { DifficultyPicker } from './DifficultyPicker';
+import { ModePicker } from './ModePicker';
 import { LookStrip } from './LookStrip';
 
-type SliderKey = Exclude<keyof TuningSettings, 'kind' | 'beadShortSide' | 'material' | 'paintBrand' | 'surprise'>;
+type SliderKey = Exclude<keyof TuningSettings, 'kind' | 'beadShortSide' | 'material' | 'paintBrand' | 'surprise' | 'realistic'>;
 
 /** Sliders marked paintOnly shape outlined regions and do nothing for bead grids. */
 const SLIDERS: { key: SliderKey; label: string; min: number; max: number; paintOnly?: boolean }[] = [
@@ -90,8 +91,8 @@ interface DesignScreenProps {
 
 export function DesignScreen(props: DesignScreenProps) {
   const { settings, onSettingsChange } = props;
-  // The board color only changes how pixel art is drawn, so picking one never rebuilds the puzzle.
-  const { boardColor, ...buildFields } = settings;
+  // The board color and mode do not change the puzzle, so picking one never rebuilds it.
+  const { boardColor, realistic: _realistic, ...buildFields } = settings;
   const buildKey = JSON.stringify(buildFields);
   const buildSettings = useMemo(() => buildFields, [buildKey]);
   const { result, busy, error } = usePuzzleBuild(props.engine, props.source, buildSettings);
@@ -324,6 +325,8 @@ export function DesignScreen(props: DesignScreenProps) {
             </p>
           )}
         </div>
+
+        <ModePicker settings={settings} puzzle={puzzle} onChange={onSettingsChange} />
 
         <details className="panel-section advanced">
           <summary>Advanced</summary>

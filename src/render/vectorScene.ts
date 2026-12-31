@@ -110,7 +110,7 @@ export class VectorScene {
     return groups;
   }
 
-  /** Borders between two regions where at least one side is still unfilled. */
+  /** Borders between two regions where at least one side is still unfilled, or all of them with guides kept. */
   buildBorderPath(state: DisplayState): Path2D | null {
     if (state.mode !== 'puzzle') return null;
     const data = this.puzzle.vector;
@@ -119,7 +119,7 @@ export class VectorScene {
       const left = data.chainLeft[chain];
       const right = data.chainRight[chain];
       if (left === OUTSIDE || right === OUTSIDE) continue;
-      if (state.filled[left] && state.filled[right]) continue;
+      if (!state.keepGuides && state.filled[left] && state.filled[right]) continue;
       appendChain(path, data, chain, false, true);
     }
     return path;

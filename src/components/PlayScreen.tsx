@@ -2,10 +2,23 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import type { BoardColorId } from '../engine/boards';
 import { materialInfo } from '../engine/materials';
 import { isSecretPicture, type Puzzle } from '../engine/pipeline';
+import {
+  BLANK,
+  REALISTIC,
+  asPainted,
+  countMistakes,
+  freshRealistic,
+  paintArea,
+  redoStep,
+  undoStep,
+  type RealisticOutcome,
+  type RealisticProgress,
+} from '../engine/realistic';
 import { COUNTDOWN_START, advanceCountdown } from '../engine/countdown';
 import { IS_DEV_CHANNEL } from '../channel';
 import { useAutosave } from '../hooks/useAutosave';
 import { useLongPress } from '../hooks/useLongPress';
+import { usePaidPeek } from '../hooks/usePaidPeek';
 import { usePieceDrag } from '../hooks/usePieceDrag';
 import { paletteHex } from '../render/colorUtils';
 import { playChime, playRocketEngine, unlockAudio } from '../render/sounds';
@@ -14,7 +27,8 @@ import { boardStyle } from '../render/pieces';
 import { preferences } from '../storage/preferences';
 import { changeBoardColor } from '../studio/artImage';
 import type { LoadedProject, ProjectProgress } from '../storage/projects';
-import type { BoardHandle } from './boardViewProps';
+import type { BoardHandle, RealisticView } from './boardViewProps';
+import { CoinIcon } from './CoinIcon';
 import { Confetti, CONFETTI_LIFETIME_MS } from './Confetti';
 import { FinishOverlay } from './FinishOverlay';
 import type { FinishReward } from '../storage/studio';
@@ -22,7 +36,9 @@ import { HintIcon } from './HintIcon';
 import { KidIcon } from './KidIcon';
 import { BoardColorDialog } from './BoardColorPicker';
 import { BoardView } from './BoardView';
+import { PaintTools } from './PaintTools';
 import { PaintTray } from './PaintTray';
+import { HELP_COST, PaidHelpDialog, ReviewDialog, type PaidHelp } from './RealisticDialogs';
 import { RocketLaunch } from './RocketLaunch';
 import { SaveImageDialog } from './SaveImageDialog';
 
@@ -36,6 +52,9 @@ const CONFETTI_SPARKLE = '#ffd166';
 const KID_MODE_HOLD_MS = 3000;
 const KID_MODE_ON_NOTICE = 'Kid mode on: numbers are read aloud and the next area is outlined.';
 const KID_MODE_OFF_NOTICE = 'Kid mode off.';
+const NO_MISTAKES_NOTICE = 'No mistakes to find right now, so nothing was charged.';
+/** An unsubmitted painting never counts as finished, even with paint everywhere. */
+const MAX_UNSUBMITTED_PERCENT = 99;
 const LIFT_OFF_SPEECH = 'Lift off!';
 
 interface ColorBurst {
@@ -45,7 +64,8 @@ interface ColorBurst {
 
 interface PlayScreenProps {
   project: LoadedProject;
-  reward: FinishReward | null;
+  /** What finishing pays, given what a realistic painting has used up; null until the wallet loads. */
+  rewardFor(outcome?: RealisticOutcome): FinishReward | null;
   onExit(): void;
   onHang(id: string): void;
 }
@@ -67,7 +87,7 @@ function nextIncompleteColor(puzzle: Puzzle, filled: Uint8Array, from: number): 
   return null;
 }
 
-export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps) {
+export function PlayScreen({ project, rewardFor, onExit, onHang }: PlayScreenProps) {
   const savedPuzzle = project.data.puzzle;
   const [boardColor, setBoardColor] = useState(savedPuzzle.kind === 'beads' ? savedPuzzle.boardColor : undefined);
   const puzzle = useMemo<Puzzle>(
@@ -77,10 +97,18 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
   const isBeads = puzzle.kind === 'beads';
   const material = materialInfo(puzzle.kind === 'beads' ? puzzle.material : undefined);
   // Reopening a project starts on the first color that still has work left.
-  const [initialProgress] = useState<ProjectProgress>(() => ({
-    ...project.progress,
-    selectedColor: nextIncompleteColor(puzzle, project.progress.filled, puzzle.colorCount - 1),
-  }));
+  const [initialProgress] = useState<ProjectProgress>(() =>
+    puzzle.realistic
+      ? {
+          ...project.progress,
+          selectedColor: project.progress.selectedColor ?? 0,
+          realistic: project.progress.realistic ?? freshRealistic(puzzle.regionCount),
+        }
+      : {
+          ...project.progress,
+          selectedColor: nextIncompleteColor(puzzle, project.progress.filled, puzzle.colorCount - 1),
+        },
+  );
   const [progress, setProgressState] = useState<ProjectProgress>(initialProgress);
   // Drag strokes place several beads between renders, so edits build on the latest value, not the render's.
   const progressRef = useRef(initialProgress);
@@ -101,13 +129,19 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
   const [fitRequest, setFitRequest] = useState(0);
   const [burst, setBurst] = useState<ColorBurst | null>(null);
   const [fastPlacement, setFastPlacement] = useState(preferences.fastPlacement);
-  const [kidMode, setKidMode] = useState(preferences.kidMode);
+  const [kidModeOn, setKidMode] = useState(preferences.kidMode);
+  // Kid mode points out the right areas, which realistic paintings leave to the painter.
+  const kidMode = kidModeOn && !puzzle.realistic;
+  const [erasing, setErasing] = useState(false);
+  const [helpOffer, setHelpOffer] = useState<PaidHelp | null>(null);
+  const [showReview, setShowReview] = useState(false);
+  const paidPeek = usePaidPeek(REALISTIC.peekSeconds, () => setPeeking(false));
   const [launching, setLaunching] = useState(false);
   const countdownRef = useRef(COUNTDOWN_START);
   const boardRef = useRef<BoardHandle>(null);
   const noticeTimerRef = useRef(0);
   const burstTimerRef = useRef(0);
-  const { filled, selectedColor } = progress;
+  const { filled, selectedColor, realistic } = progress;
 
   const filledArea = useMemo(() => {
     const totals = new Int32Array(puzzle.colorCount);
@@ -118,12 +152,25 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
   }, [puzzle, filled]);
 
   const remaining = useMemo(() => countUnfilled(filled), [filled]);
-  const isComplete = remaining === 0;
+  const isFull = remaining === 0;
+  const isComplete = realistic ? realistic.submitted : isFull;
+  const mistakes = useMemo(() => (realistic ? countMistakes(puzzle, realistic.painted) : 0), [puzzle, realistic]);
+  const spent = realistic?.spent ?? 0;
+  /** Coins this painting pays after spending more on help, with every color right. */
+  const payoutAfter = (extraSpent: number) => rewardFor({ spent: spent + extraSpent, mistakes: 0 })?.painting;
+  const payout = payoutAfter(0);
+  const compare = (after: number | undefined) =>
+    payout === undefined || after === undefined ? null : { now: payout, after };
+  const realisticView = useMemo<RealisticView | undefined>(
+    () => realistic && { painted: realistic.painted, erasing, submitted: realistic.submitted },
+    [realistic, erasing],
+  );
   const totalArea = puzzle.width * puzzle.height;
   const paintedArea = filledArea.reduce((sum, area) => sum + area, 0);
   // Surprise colors and photos of the day stay secret until the last area is painted.
   const canPeek = !isSecretPicture(puzzle) || isComplete;
-  const percent = isComplete ? PERCENT : Math.floor((paintedArea / totalArea) * PERCENT);
+  const paintedPercent = Math.floor((paintedArea / totalArea) * PERCENT);
+  const percent = isComplete ? PERCENT : Math.min(paintedPercent, MAX_UNSUBMITTED_PERCENT);
 
   // The name lives here so an autosave after renaming writes the new name, never the old one.
   const [name, setName] = useState(project.meta.name);
@@ -161,9 +208,51 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
     burstTimerRef.current = window.setTimeout(() => setBurst(null), CONFETTI_LIFETIME_MS);
   };
 
-  const handleRegionTap = (region: number) => {
+  const updateRealistic = (change: (state: RealisticProgress) => RealisticProgress) => {
     const progress = progressRef.current;
-    const { filled, selectedColor } = progress;
+    if (progress.realistic) setProgress({ ...progress, realistic: change(progress.realistic) });
+  };
+  const submit = () => {
+    updateRealistic((state) => ({ ...state, submitted: true }));
+    setShowReview(false);
+    setShowFinish(true);
+    setFitRequest((count) => count + 1);
+  };
+  /** Applies a paint, erase, undo or redo. A full painting with every color right finishes by itself. */
+  const applyRealistic = (change: (state: RealisticProgress) => RealisticProgress) => {
+    const wasFull = countUnfilled(progressRef.current.filled) === 0;
+    updateRealistic(change);
+    const { painted } = progressRef.current.realistic!;
+    const filled = painted.map((paint) => (paint === BLANK ? 0 : 1));
+    setProgress({ ...progressRef.current, filled });
+    if (countUnfilled(filled) > 0) return;
+    if (countMistakes(puzzle, painted) === 0) submit();
+    else if (!wasFull) setShowReview(true);
+  };
+  const spend = (help: PaidHelp) => updateRealistic((state) => ({ ...state, spent: state.spent + HELP_COST[help] }));
+  const buyHelp = (help: PaidHelp) => {
+    setHelpOffer(null);
+    spend(help);
+    if (help === 'hint') setHintRequest((count) => count + 1);
+    else paidPeek.buy();
+  };
+  const askForHint = () => {
+    if (!realistic) setHintRequest((count) => count + 1);
+    else if (mistakes === 0) showNotice(NO_MISTAKES_NOTICE);
+    else setHelpOffer('hint');
+  };
+
+  const handleRegionTap = (region: number, continuing = false) => {
+    const progress = progressRef.current;
+    const { filled, selectedColor, realistic } = progress;
+    if (realistic) {
+      if (realistic.submitted || selectedColor === null) return;
+      const paint = erasing ? BLANK : selectedColor + 1;
+      if (realistic.painted[region] !== paint) {
+        applyRealistic((state) => paintArea(state, region, paint, continuing));
+      }
+      return;
+    }
     if (filled[region] || selectedColor === null || puzzle.regionColor[region] !== selectedColor) return;
     const nextFilled = filled.slice();
     nextFilled[region] = 1;
@@ -191,6 +280,12 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
     const unfilled = Array.from({ length: puzzle.regionCount }, (_, r) => r).filter((r) => !progress.filled[r]);
     const last = unfilled.pop();
     if (last === undefined) return;
+    if (progress.realistic) {
+      applyRealistic((state) =>
+        unfilled.reduce((next, r, i) => paintArea(next, r, puzzle.regionColor[r] + 1, i > 0), state),
+      );
+      return;
+    }
     const nextFilled = progress.filled.slice();
     for (const r of unfilled) nextFilled[r] = 1;
     const nextOrder = new Int32Array(progress.fillOrder.length + unfilled.length);
@@ -202,6 +297,7 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
 
   const handleSelect = (color: number) => {
     setProgress({ ...progressRef.current, selectedColor: color });
+    setErasing(false);
     if (!kidMode) return;
     unlockAudio();
     // Picking colors 10 down to 1, with anything else in between, launches a rocket.
@@ -220,11 +316,12 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
   };
   const endLaunch = useCallback(() => setLaunching(false), []);
   const toggleKidMode = () => {
+    if (puzzle.realistic) return;
     preferences.setKidMode(!kidMode);
     setKidMode(!kidMode);
     showNotice(kidMode ? KID_MODE_OFF_NOTICE : KID_MODE_ON_NOTICE);
   };
-  const hintPress = useLongPress(KID_MODE_HOLD_MS, toggleKidMode, () => setHintRequest((count) => count + 1));
+  const hintPress = useLongPress(KID_MODE_HOLD_MS, toggleKidMode, askForHint);
   const handleHintResult = (found: boolean) => {
     if (!found) showNotice(isBeads ? `Every one of these ${material.unit} is placed.` : NO_HINT_NOTICE);
   };
@@ -234,6 +331,8 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
   };
   const { carried, startDrag } = usePieceDrag(boardRef, handleSelect, handleRegionTap);
 
+  const peekLocked = realistic !== undefined && !isComplete && paidPeek.secondsLeft === null;
+
   return (
     <div className="play">
       <header className="toolbar">
@@ -241,16 +340,29 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
           Gallery
         </button>
         <span className="progress-label">
-          {name} | {percent}%
+          {name} | {realistic && isFull && !isComplete ? 'All painted' : `${percent}%`}
         </span>
+        {realistic && !isComplete && payout !== undefined && (
+          <span
+            className="coin-chip"
+            aria-label={`Pays ${payout} coins`}
+            title="What this painting pays when every color is right"
+          >
+            <CoinIcon /> {payout}
+          </span>
+        )}
         <div className="toolbar-actions">
           {!isComplete && (
             <button
               type="button"
-              className={`hint-button${kidMode ? ' is-kid' : ''}${hintPress.holding ? ' is-holding' : ''}`}
+              className={`hint-button${kidMode ? ' is-kid' : ''}${hintPress.holding && !realistic ? ' is-holding' : ''}`}
               aria-label={kidMode ? 'Hint, kid mode on' : 'Hint'}
-              aria-pressed={kidMode}
-              title="Hint: show an area of this color. Hold for 3 seconds to switch kid mode."
+              aria-pressed={realistic ? undefined : kidMode}
+              title={
+                realistic
+                  ? `Hint: find a wrong color for ${REALISTIC.hintCost} coins.`
+                  : 'Hint: show an area of this color. Hold for 3 seconds to switch kid mode.'
+              }
               style={{ '--kid-hold-ms': `${KID_MODE_HOLD_MS}ms` } as CSSProperties}
               disabled={selectedColor === null}
               {...hintPress.handlers}
@@ -268,17 +380,31 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
               Save to device
             </button>
           )}
-          {canPeek && (
+          {realistic && isFull && !isComplete && (
+            <button type="button" className="button primary" onClick={() => setShowReview(true)}>
+              Submit
+            </button>
+          )}
+          {canPeek && peekLocked && (
+            <button key="buy-peek" type="button" className="button" onClick={() => setHelpOffer('peek')}>
+              Peek <CoinIcon /> {REALISTIC.peekCost}
+            </button>
+          )}
+          {canPeek && !peekLocked && (
             <button
+              key="peek"
               type="button"
               className="button hold-button"
-              onPointerDown={() => setPeeking(true)}
+              onPointerDown={() => {
+                setPeeking(true);
+                if (paidPeek.secondsLeft !== null) paidPeek.start();
+              }}
               onPointerUp={() => setPeeking(false)}
               onPointerLeave={() => setPeeking(false)}
               onPointerCancel={() => setPeeking(false)}
               onContextMenu={(event) => event.preventDefault()}
             >
-              Hold to peek
+              Hold to peek{paidPeek.secondsLeft !== null && !isComplete && ` (${paidPeek.secondsLeft}s)`}
             </button>
           )}
           {isBeads && (
@@ -318,7 +444,18 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
           handleRef={boardRef}
           fastPlacement={fastPlacement}
           kidMode={kidMode}
+          realistic={realisticView}
         />
+        {realistic && !isComplete && (
+          <PaintTools
+            canUndo={realistic.undo.length > 0}
+            canRedo={realistic.redo.length > 0}
+            erasing={erasing}
+            onUndo={() => applyRealistic(undoStep)}
+            onRedo={() => applyRealistic(redoStep)}
+            onToggleEraser={() => setErasing(!erasing)}
+          />
+        )}
         {burst && (
           <Confetti
             key={burst.id}
@@ -332,7 +469,8 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
           <FinishOverlay
             puzzle={puzzle}
             name={name}
-            reward={reward}
+            reward={rewardFor({ spent, mistakes })}
+            mistakes={realistic && mistakes}
             credit={project.data.credit}
             onRename={rename}
             onAdmire={() => setShowFinish(false)}
@@ -348,6 +486,7 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
           filledArea={filledArea}
           selected={selectedColor}
           onSelect={handleSelect}
+          plainStatus={realistic && (erasing ? 'Eraser on' : `${remaining.toLocaleString()} blank`)}
           onPiecePointerDown={isBeads ? startDrag : undefined}
         />
       )}
@@ -360,7 +499,32 @@ export function PlayScreen({ project, reward, onExit, onHang }: PlayScreenProps)
           onClose={() => setShowBoard(false)}
         />
       )}
-      {showSave && <SaveImageDialog name={name} puzzle={puzzle} filled={filled} onClose={() => setShowSave(false)} />}
+      {showSave && (
+        <SaveImageDialog
+          name={name}
+          puzzle={asPainted(puzzle, realistic)}
+          filled={filled}
+          onClose={() => setShowSave(false)}
+        />
+      )}
+      {helpOffer && (
+        <PaidHelpDialog
+          help={helpOffer}
+          payout={compare(payoutAfter(HELP_COST[helpOffer]))}
+          onConfirm={() => buyHelp(helpOffer)}
+          onClose={() => setHelpOffer(null)}
+        />
+      )}
+      {showReview && (
+        <ReviewDialog
+          mistakes={mistakes}
+          areaCount={puzzle.regionCount}
+          unit={isBeads ? material.unit : 'areas'}
+          payout={compare(rewardFor({ spent, mistakes })?.painting)}
+          onSubmit={submit}
+          onClose={() => setShowReview(false)}
+        />
+      )}
       {carried && (
         <span
           className={`drag-piece piece piece-${material.id}`}

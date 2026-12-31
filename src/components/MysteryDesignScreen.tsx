@@ -7,6 +7,7 @@ import type { Puzzle } from '../engine/pipeline';
 import { usePuzzleBuild } from '../hooks/usePuzzleBuild';
 import { BoardView } from './BoardView';
 import { DifficultyPicker } from './DifficultyPicker';
+import { ModePicker } from './ModePicker';
 
 const NO_OP = () => {};
 
@@ -23,7 +24,11 @@ interface MysteryDesignScreenProps {
 
 /** Setup for a photo of the day: only the outlines and a difficulty, so the picture stays a surprise. */
 export function MysteryDesignScreen(props: MysteryDesignScreenProps) {
-  const { result, busy, error } = usePuzzleBuild(props.engine, props.source, props.settings);
+  // The mode does not change the puzzle, so switching it never rebuilds the outlines.
+  const { realistic: _realistic, ...buildFields } = props.settings;
+  const buildKey = JSON.stringify(buildFields);
+  const buildSettings = useMemo(() => buildFields, [buildKey]);
+  const { result, busy, error } = usePuzzleBuild(props.engine, props.source, buildSettings);
   const puzzle = result?.puzzle ?? null;
   const unpainted = useMemo(() => new Uint8Array(puzzle?.regionCount ?? 0), [puzzle]);
 
@@ -66,6 +71,7 @@ export function MysteryDesignScreen(props: MysteryDesignScreenProps) {
             </p>
           )}
         </div>
+        <ModePicker settings={props.settings} puzzle={puzzle} onChange={props.onSettingsChange} />
         <button
           type="button"
           className="button primary start-button"

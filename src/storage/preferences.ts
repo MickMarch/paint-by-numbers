@@ -9,6 +9,7 @@ const KEYS = {
   artGrid: `${PREFERENCE_PREFIX}artGrid`,
   theme: `${PREFERENCE_PREFIX}theme`,
   hideCompletedColors: `${PREFERENCE_PREFIX}hideCompletedColors`,
+  swipe: `${PREFERENCE_PREFIX}swipe`,
 } as const;
 
 const ENABLED = 1;
@@ -65,4 +66,7 @@ export const preferences = {
   /** Raw stored theme choice; see theme.ts for the allowed values. */
   theme: () => readString(KEYS.theme),
   setTheme: (theme: string) => writeString(KEYS.theme, theme),
+  /** Raw stored swipe firmness; see viewport/swipe.ts for the allowed values. */
+  swipe: () => readString(KEYS.swipe),
+  setSwipe: (swipe: string) => writeString(KEYS.swipe, swipe),
 };

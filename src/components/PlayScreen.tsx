@@ -8,6 +8,7 @@ import {
   asPainted,
   countMistakes,
   freshRealistic,
+  helpCosts,
   paintArea,
   redoStep,
   undoStep,
@@ -25,6 +26,7 @@ import { playChime, playRocketEngine, unlockAudio } from '../render/sounds';
 import { speak } from '../render/speech';
 import { boardStyle } from '../render/pieces';
 import { preferences } from '../storage/preferences';
+import { coinsForPuzzle } from '../studio/catalog';
 import { changeBoardColor } from '../studio/artImage';
 import type { LoadedProject, ProjectProgress } from '../storage/projects';
 import type { BoardHandle, RealisticView } from './boardViewProps';
@@ -38,7 +40,7 @@ import { BoardColorDialog } from './BoardColorPicker';
 import { BoardView } from './BoardView';
 import { PaintTools } from './PaintTools';
 import { PaintTray } from './PaintTray';
-import { HELP_COST, PaidHelpDialog, ReviewDialog, type PaidHelp } from './RealisticDialogs';
+import { PaidHelpDialog, ReviewDialog, type PaidHelp } from './RealisticDialogs';
 import { RocketLaunch } from './RocketLaunch';
 import { SaveImageDialog } from './SaveImageDialog';
 
@@ -159,6 +161,8 @@ export function PlayScreen({ project, rewardFor, onExit, onHang }: PlayScreenPro
   /** Coins this painting pays after spending more on help, with every color right. */
   const payoutAfter = (extraSpent: number) => rewardFor({ spent: spent + extraSpent, mistakes: 0 })?.painting;
   const payout = payoutAfter(0);
+  // Priced from the full payout, so help costs the same however much was already spent.
+  const costs = helpCosts(rewardFor({ spent: 0, mistakes: 0 })?.painting ?? coinsForPuzzle(puzzle));
   const compare = (after: number | undefined) =>
     payout === undefined || after === undefined ? null : { now: payout, after };
   const realisticView = useMemo<RealisticView | undefined>(
@@ -229,7 +233,7 @@ export function PlayScreen({ project, rewardFor, onExit, onHang }: PlayScreenPro
     if (countMistakes(puzzle, painted) === 0) submit();
     else if (!wasFull) setShowReview(true);
   };
-  const spend = (help: PaidHelp) => updateRealistic((state) => ({ ...state, spent: state.spent + HELP_COST[help] }));
+  const spend = (help: PaidHelp) => updateRealistic((state) => ({ ...state, spent: state.spent + costs[help] }));
   const buyHelp = (help: PaidHelp) => {
     setHelpOffer(null);
     spend(help);
@@ -360,7 +364,7 @@ export function PlayScreen({ project, rewardFor, onExit, onHang }: PlayScreenPro
               aria-pressed={realistic ? undefined : kidMode}
               title={
                 realistic
-                  ? `Hint: find a wrong color for ${REALISTIC.hintCost} coins.`
+                  ? `Hint: find a wrong color for ${costs.hint} coins.`
                   : 'Hint: show an area of this color. Hold for 3 seconds to switch kid mode.'
               }
               style={{ '--kid-hold-ms': `${KID_MODE_HOLD_MS}ms` } as CSSProperties}
@@ -387,7 +391,7 @@ export function PlayScreen({ project, rewardFor, onExit, onHang }: PlayScreenPro
           )}
           {canPeek && peekLocked && (
             <button key="buy-peek" type="button" className="button" onClick={() => setHelpOffer('peek')}>
-              Peek <CoinIcon /> {REALISTIC.peekCost}
+              Peek <CoinIcon /> {costs.peek}
             </button>
           )}
           {canPeek && !peekLocked && (
@@ -510,7 +514,8 @@ export function PlayScreen({ project, rewardFor, onExit, onHang }: PlayScreenPro
       {helpOffer && (
         <PaidHelpDialog
           help={helpOffer}
-          payout={compare(payoutAfter(HELP_COST[helpOffer]))}
+          cost={costs[helpOffer]}
+          payout={compare(payoutAfter(costs[helpOffer]))}
           onConfirm={() => buyHelp(helpOffer)}
           onClose={() => setHelpOffer(null)}
         />

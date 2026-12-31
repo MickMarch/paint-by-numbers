@@ -135,13 +135,13 @@ function localDay(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-async function paintingCoins(id: string): Promise<number> {
+async function paintingCoins(id: string, share = 1): Promise<number> {
   const project = await loadProject(id).catch(() => null);
   if (!project) return 0;
   const { puzzle } = project.data;
   const { realistic } = project.progress;
-  if (!realistic) return coinsForPuzzle(puzzle);
-  return coinsForPuzzle(puzzle, { spent: realistic.spent, mistakes: countMistakes(puzzle, realistic.painted) });
+  const outcome = realistic && { spent: realistic.spent, mistakes: countMistakes(puzzle, realistic.painted) };
+  return coinsForPuzzle(puzzle, outcome, share);
 }
 
 export interface Bonuses {
@@ -174,7 +174,7 @@ export function upcomingReward(
   const share = id in wallet.repainting ? wallet.repainting[id] : wallet.rewarded.includes(id) ? 0 : 1;
   if (share === 0) return { painting: 0, milestone: 0, daily: 0 };
   return {
-    painting: Math.floor(coinsForPuzzle(puzzle, outcome) * share),
+    painting: coinsForPuzzle(puzzle, outcome, share),
     ...bonusesFor(wallet, 1, localDay(new Date())),
   };
 }
@@ -196,7 +196,7 @@ export async function rewardFinished(projects: ProjectMeta[]): Promise<{ wallet:
   if (wallet.baselineDone) {
     for (const project of fresh) earned += await paintingCoins(project.id);
     for (const project of repainted) {
-      earned += Math.floor((await paintingCoins(project.id)) * wallet.repainting[project.id]);
+      earned += await paintingCoins(project.id, wallet.repainting[project.id]);
     }
     const bonuses = bonusesFor(wallet, fresh.length + repainted.length, today);
     earned += bonuses.milestone + bonuses.daily;

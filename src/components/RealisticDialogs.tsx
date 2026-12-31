@@ -1,41 +1,43 @@
 import { useEffect, useState } from 'react';
-import { REALISTIC } from '../engine/realistic';
+import { REALISTIC, type HelpCosts } from '../engine/realistic';
 import { CoinIcon } from './CoinIcon';
 import { Dialog } from './Dialog';
 
 /** The review appears under the last stroke's finger; a quick second tap must not submit. */
 const TAP_GUARD_MS = 700;
 
-export type PaidHelp = 'hint' | 'peek';
+export type PaidHelp = keyof HelpCosts;
 
-export const HELP_COST: Record<PaidHelp, number> = { hint: REALISTIC.hintCost, peek: REALISTIC.peekCost };
-
-const HELP_COPY: Record<PaidHelp, { title: string; body: string; confirm: string }> = {
+const HELP_COPY: Record<PaidHelp, { title: string; body(cost: string): string; confirm: string }> = {
   hint: {
     title: 'Find a mistake?',
-    body: `Hints work differently in realistic mode. For ${REALISTIC.hintCost} coins, this shows you one area painted in the wrong color. Every hint costs again.`,
+    body: (cost) =>
+      `Hints work differently in realistic mode. For ${cost}, this shows you one area painted in the wrong color. Every hint costs again.`,
     confirm: 'Show me',
   },
   peek: {
     title: 'Peek at the picture?',
-    body: `For ${REALISTIC.peekCost} coins you get ${REALISTIC.peekSeconds} seconds with the Hold to peek button, starting when you first press it. Every peek costs again.`,
+    body: (cost) =>
+      `For ${cost} you get ${REALISTIC.peekSeconds} seconds with the Hold to peek button, starting when you first press it. Every peek costs again.`,
     confirm: 'Unlock peek',
   },
 };
 
 interface PaidHelpDialogProps {
   help: PaidHelp;
+  cost: number;
   /** What the painting pays now and after buying, when known. */
   payout: { now: number; after: number } | null;
   onConfirm(): void;
   onClose(): void;
 }
 
-export function PaidHelpDialog({ help, payout, onConfirm, onClose }: PaidHelpDialogProps) {
+export function PaidHelpDialog({ help, cost, payout, onConfirm, onClose }: PaidHelpDialogProps) {
   const copy = HELP_COPY[help];
+  const coins = `${cost} ${cost === 1 ? 'coin' : 'coins'}`;
   return (
     <Dialog title={copy.title} onClose={onClose}>
-      <p>{copy.body}</p>
+      <p>{copy.body(coins)}</p>
       {payout && (
         <p className="payout-line">
           <CoinIcon />
@@ -46,7 +48,7 @@ export function PaidHelpDialog({ help, payout, onConfirm, onClose }: PaidHelpDia
       )}
       <div className="dialog-choices">
         <button type="button" className="button primary dialog-save" onClick={onConfirm}>
-          {copy.confirm} (-{HELP_COST[help]} coins)
+          {copy.confirm} (-{coins})
         </button>
       </div>
     </Dialog>

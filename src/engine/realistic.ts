@@ -3,8 +3,10 @@ import type { Puzzle } from './pipeline';
 /** Realistic mode: any color goes anywhere, and nothing says whether it was right until the end. */
 export const REALISTIC = {
   payoutMultiplier: 3,
-  hintCost: 5,
-  peekCost: 10,
+  /** Share of the full payout one hint costs, rounded up to whole coins. */
+  hintPercent: 5,
+  /** A peek costs this many hints. */
+  hintsPerPeek: 2,
   peekSeconds: 5,
   mistakePenalty: 10,
 } as const;
@@ -81,6 +83,19 @@ export function redoStep(state: RealisticProgress): RealisticProgress {
   const painted = state.painted.slice();
   for (const { region, to } of step) painted[region] = to;
   return { ...state, painted, undo: [...state.undo, step], redo: state.redo.slice(0, -1) };
+}
+
+const PERCENT = 100;
+
+export interface HelpCosts {
+  hint: number;
+  peek: number;
+}
+
+/** What help costs on a painting that pays `fullPayout` when nothing has been spent and every color is right. */
+export function helpCosts(fullPayout: number): HelpCosts {
+  const hint = Math.ceil((fullPayout * REALISTIC.hintPercent) / PERCENT);
+  return { hint, peek: hint * REALISTIC.hintsPerPeek };
 }
 
 /** Hints and peeks never push the payout under the normal one; mistakes left in still can, down to nothing. */

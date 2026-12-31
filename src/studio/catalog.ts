@@ -53,9 +53,11 @@ const FLAWLESS: RealisticOutcome = { spent: 0, mistakes: 0 };
 export function coinsForPuzzle(
   puzzle: Pick<Puzzle, 'kind' | 'regionCount' | 'realistic'>,
   outcome: RealisticOutcome = FLAWLESS,
+  /** Part of the coins a repaint pays; costs and penalties are taken off in full afterwards. */
+  share = 1,
 ): number {
   const perCoin = UNITS_PER_COIN[puzzle.kind ?? DEFAULT_PUZZLE_KIND];
-  const coins = Math.max(MIN_PAINTING_COINS, Math.floor(puzzle.regionCount / perCoin));
+  const coins = Math.floor(Math.max(MIN_PAINTING_COINS, Math.floor(puzzle.regionCount / perCoin)) * share);
   return puzzle.realistic ? realisticCoins(coins, outcome) : coins;
 }
 

@@ -54,7 +54,7 @@ const CONFETTI_SPARKLE = '#ffd166';
 const KID_MODE_HOLD_MS = 3000;
 const KID_MODE_ON_NOTICE = 'Kid mode on: numbers are read aloud and the next area is outlined.';
 const KID_MODE_OFF_NOTICE = 'Kid mode off.';
-const NO_MISTAKES_NOTICE = 'No mistakes to find right now, so nothing was charged.';
+const NO_MISTAKES_NOTICE = 'No mistakes to be found.';
 /** An unsubmitted painting never counts as finished, even with paint everywhere. */
 const MAX_UNSUBMITTED_PERCENT = 99;
 const LIFT_OFF_SPEECH = 'Lift off!';
@@ -237,13 +237,13 @@ export function PlayScreen({ project, rewardFor, onExit, onHang }: PlayScreenPro
   const buyHelp = (help: PaidHelp) => {
     setHelpOffer(null);
     spend(help);
-    if (help === 'hint') setHintRequest((count) => count + 1);
-    else paidPeek.buy();
+    if (help === 'peek') paidPeek.buy();
+    else if (mistakes === 0) showNotice(NO_MISTAKES_NOTICE);
+    else setHintRequest((count) => count + 1);
   };
   const askForHint = () => {
-    if (!realistic) setHintRequest((count) => count + 1);
-    else if (mistakes === 0) showNotice(NO_MISTAKES_NOTICE);
-    else setHelpOffer('hint');
+    if (realistic) setHelpOffer('hint');
+    else setHintRequest((count) => count + 1);
   };
 
   const handleRegionTap = (region: number, continuing = false) => {

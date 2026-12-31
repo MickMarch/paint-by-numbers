@@ -12,7 +12,7 @@ const HELP_COPY: Record<PaidHelp, { title: string; body(cost: string): string; c
   hint: {
     title: 'Find a mistake?',
     body: (cost) =>
-      `Hints work differently in realistic mode. For ${cost}, this shows you one area painted in the wrong color. Every hint costs again.`,
+      `Hints work differently in realistic mode. For ${cost}, this looks for an area painted in the wrong color and shows it to you. You pay even if there are no mistakes to be found, and every hint costs again.`,
     confirm: 'Show me',
   },
   peek: {
